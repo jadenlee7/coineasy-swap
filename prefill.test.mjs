@@ -324,7 +324,10 @@ test("a short custody and fee notice sits directly above the widget", () => {
   const noticeAt = html.indexOf(marker);
   assert.equal((html.match(/class="notice"/g) || []).length, 1);
   assert.ok(noticeAt > 0);
-  assert.match(html.slice(noticeAt + marker.length), /^\s*(<section class="card card-primary"[\s\S]*?<\/section>\s*)?<main id="squid-root"/);
+  assert.match(
+    html.slice(noticeAt + marker.length),
+    /^\s*(<section class="card card-primary"[\s\S]*?<\/section>\s*)?(<div class="amount-presets"[\s\S]*?<\/div>\s*)?<main id="squid-root"/
+  );
   for (const word of ["공식", "안전", "수익", "이자", "예치", "APY", "APR", "yield"]) {
     assert.equal(notice.toLowerCase().includes(word.toLowerCase()), false, word);
   }
@@ -859,4 +862,53 @@ test("primary wallet buttons use location outside Telegram instead of a new tab"
     "https://metamask.app.link/dapp/squidkorea.netlify.app/?fromChain=8453&amount=100",
     "https://link.trustwallet.com/open_url?coin_id=60&url=" + encodeURIComponent(env.full),
   ]);
+});
+
+test("amount preset chips update live widget amount and carry into mobile wallet handoff", () => {
+  const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  assert.match(html, /id="amount-presets"[\s\S]*data-amount-preset="5"[\s\S]*data-amount-preset="20"[\s\S]*data-amount-preset="100"/);
+
+  const env = loadPage({ platform: "ios", forbidOpen: true });
+  const bar = env.document.createElement("div");
+  bar.id = "amount-presets";
+  bar.hidden = true;
+  const b1 = env.document.createElement("button");
+  const b2 = env.document.createElement("button");
+  const b3 = env.document.createElement("button");
+  bar.appendChild(b1);
+  bar.appendChild(b2);
+  bar.appendChild(b3);
+
+  const widgetAmounts = [];
+  env.window.__coineasySetAmount = (val) => widgetAmounts.push(val);
+  env.window.__coineasyBoot = {
+    config: { initialAssets: { from: BASE_USDC, to: { address: "0x1111111111111111111111111111111111111111", chainId: "8453" } } },
+    amount: "5",
+    startParam: "",
+  };
+
+  env.listeners.DOMContentLoaded();
+  assert.equal(bar.hidden, false);
+  assert.deepEqual([b1.textContent, b2.textContent, b3.textContent], ["$5", "$20", "$100"]);
+  assert.equal(b1.getAttribute("aria-pressed"), "true");
+  assert.equal(b2.getAttribute("aria-pressed"), "false");
+
+  env.listeners.click({
+    preventDefault() {},
+    target: {
+      closest: (sel) => (sel === "[data-amount-preset]" ? b2 : null),
+    },
+  });
+  assert.deepEqual(widgetAmounts, ["20"]);
+  assert.equal(env.window.__coineasyBoot.amount, "20");
+  assert.equal(b2.getAttribute("aria-pressed"), "true");
+
+  env.clickPrimary("metamask");
+  assert.deepEqual(env.opened, [
+    { url: "https://metamask.app.link/dapp/squidkorea.netlify.app/?fromChain=8453&amount=20", opts: { try_instant_view: false } },
+  ]);
+
+  env.window.__coineasyBoot.config.initialAssets.from = BASE_ETH;
+  env.listeners.DOMContentLoaded();
+  assert.deepEqual([b1.textContent, b2.textContent, b3.textContent], ["0.01 ETH", "0.05 ETH", "0.1 ETH"]);
 });
