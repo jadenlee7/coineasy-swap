@@ -35,9 +35,18 @@ function readBoot() {
   }
 }
 
+function setAmount(value) {
+  var clean = String(value || "").trim();
+  if (!/^(?:0|[1-9]\d{0,8})(?:\.\d{1,18})?$/.test(clean) || !/[1-9]/.test(clean)) return false;
+  useTransactionStore.setState({ fromPrice: clean });
+  return true;
+}
+
+window.__coineasySetAmount = setAmount;
+
 function mount(root, config, amount) {
   if (amount) {
-    useTransactionStore.setState({ fromPrice: String(amount) });
+    setAmount(amount);
   }
   createRoot(root).render(createElement(SquidWidget, { config: config }));
 }

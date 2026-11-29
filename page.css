@@ -55,3 +55,8 @@ a { color: inherit; }
 .wallet-links-primary .pill { font-size: 16px; padding: 16px 18px; width: 100%; }
 .card-wc-secondary h2 { font-size: 14px; }
 .card-wc-secondary p { font-size: 12px; }
+
+.amount-presets { display: flex; align-items: center; justify-content: center; gap: 8px; max-width: 480px; margin: 10px auto; }
+.amount-presets[hidden] { display: none !important; }
+.pill-chip { flex: 1; background: var(--squid-card); color: var(--squid-white); font-size: 14px; padding: 10px 14px; box-shadow: inset 0 0 0 1px #3C3C3C; }
+.pill-chip[aria-pressed="true"] { background: var(--squid-neon); color: var(--squid-black); box-shadow: none; }

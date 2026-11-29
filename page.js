@@ -72,6 +72,20 @@
     try { if (tgAtBoot.disableVerticalSwipes) tgAtBoot.disableVerticalSwipes(); } catch (e) {}
   }
 
+  var ETH_ADDRESSES = {
+    "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee": true,
+    "0x7ceb23fd6bc0add59e62ac25578270cff1b9f619": true
+  };
+  var amountOverride = "";
+
+  function withAmountInSearch(search, amount) {
+    var params = new URLSearchParams(String(search || "").replace(/^\?/, ""));
+    params.delete("fromAmount");
+    params.delete("from_amount");
+    params.set("amount", amount);
+    return "?" + params.toString();
+  }
+
   function swapUrl() {
     var loc = window.location;
     var search = loc.search || "";
@@ -79,7 +93,57 @@
     if (!search && boot && boot.startParam) {
       search = "?tgWebAppStartParam=" + encodeURIComponent(boot.startParam);
     }
+    if (amountOverride) {
+      search = withAmountInSearch(search, amountOverride);
+    }
     return loc.origin + loc.pathname + search;
+  }
+
+  function syncAmountPresets() {
+    var bar = document.getElementById("amount-presets");
+    if (!bar) return;
+    var boot = window.__coineasyBoot;
+    var fromAsset = boot && boot.config && boot.config.initialAssets && boot.config.initialAssets.from
+      ? boot.config.initialAssets.from
+      : null;
+    if (!fromAsset) {
+      bar.hidden = true;
+      return;
+    }
+    var isEth = !!(fromAsset.address && ETH_ADDRESSES[String(fromAsset.address).toLowerCase()]);
+    var specs = isEth
+      ? [["0.01", "0.01 ETH"], ["0.05", "0.05 ETH"], ["0.1", "0.1 ETH"]]
+      : [["5", "$5"], ["20", "$20"], ["100", "$100"]];
+    var current = String(amountOverride || (boot && boot.amount) || "");
+    var buttons = bar.children || [];
+    for (var i = 0; i < buttons.length && i < specs.length; i++) {
+      var btn = buttons[i];
+      if (btn.setAttribute) {
+        btn.setAttribute("data-amount-preset", specs[i][0]);
+        btn.setAttribute("aria-pressed", current === specs[i][0] ? "true" : "false");
+      }
+      btn.textContent = specs[i][1];
+    }
+    bar.hidden = false;
+  }
+
+  function applyAmountPreset(raw) {
+    var clean = String(raw || "").trim();
+    if (!/^(?:0|[1-9]\d{0,8})(?:\.\d{1,18})?$/.test(clean) || !/[1-9]/.test(clean)) return;
+    amountOverride = clean;
+    if (window.__coineasyBoot) {
+      window.__coineasyBoot.amount = clean;
+    }
+    if (typeof window.__coineasySetAmount === "function") {
+      try { window.__coineasySetAmount(clean); } catch (e) {}
+    }
+    try {
+      if (window.history && typeof window.history.replaceState === "function" && window.location) {
+        var nextSearch = withAmountInSearch(window.location.search || "", clean);
+        window.history.replaceState(null, "", (window.location.pathname || "/") + nextSearch);
+      }
+    } catch (e2) {}
+    syncAmountPresets();
   }
 
   function pathOnly(u) {
@@ -350,6 +414,15 @@
         return;
       }
     }
+    var presetBar = document.getElementById("amount-presets");
+    var presetBtn = presetBar && !presetBar.hidden && event.target && event.target.closest
+      ? event.target.closest("[data-amount-preset]")
+      : null;
+    if (presetBtn && presetBtn.hasAttribute && presetBtn.hasAttribute("data-amount-preset")) {
+      event.preventDefault();
+      applyAmountPreset(presetBtn.getAttribute("data-amount-preset"));
+      return;
+    }
     var target = event.target && event.target.closest ? event.target.closest("[data-open],[data-external]") : null;
     if (!target) return;
     var kind = target.getAttribute("data-open");
@@ -494,6 +567,9 @@
   harvestWcUri(document);
 
   applyWalletLayout();
+  syncAmountPresets();
+  try { document.addEventListener("DOMContentLoaded", syncAmountPresets); } catch (e) {}
+  try { window.addEventListener("load", syncAmountPresets); } catch (e) {}
   try { window.addEventListener("resize", applyWalletLayout); } catch (e) {}
   try { window.addEventListener("orientationchange", applyWalletLayout); } catch (e) {}
 })();
