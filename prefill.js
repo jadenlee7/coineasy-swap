@@ -123,17 +123,108 @@
 
   // Compact startapp: 8453-USDC-42161-ETH-100 (dot in amount becomes p). Stays under Telegram's 64-char limit.
   var COMPACT = /^(\d{1,9})-([A-Za-z][A-Za-z0-9]{1,9})-(\d{1,9})-([A-Za-z][A-Za-z0-9]{1,9})-([0-9]+(?:p[0-9]+)?)$/;
+  var COMPACT_USDC_SOURCES = { b: "8453", a: "42161", e: "1" };
+  var COMPACT_SOURCE_BY_CHAIN = { "8453": "b", "42161": "a", "1": "e" };
+  var COMPACT_EVM_LISTING = /^le-([bae])-([1-9]\d{0,9})-([A-Za-z0-9_-]{27})-([0-9]+(?:p[0-9]+)?)$/;
+  var COMPACT_SOL_LISTING = /^ls-([bae])-(SOL|[1-9A-HJ-NP-Za-km-z]{32,44})-([0-9]+(?:p[0-9]+)?)$/;
+
+  function decodeAddressBytesHex(b64url) {
+    if (!/^[A-Za-z0-9_-]{27}$/.test(b64url)) return "";
+    var padded = b64url.replace(/-/g, "+").replace(/_/g, "/") + "=";
+    try {
+      var binary = atob(padded);
+      if (binary.length !== 20) return "";
+      var hex = "0x";
+      for (var i = 0; i < 20; i++) {
+        var byte = binary.charCodeAt(i) & 0xff;
+        hex += (byte < 16 ? "0" : "") + byte.toString(16);
+      }
+      return hex;
+    } catch (err) {
+      return "";
+    }
+  }
+
+  function encodeAddressBytesBase64Url(address) {
+    if (!/^0x[0-9a-fA-F]{40}$/.test(address) || /^0x0{40}$/i.test(address)) return "";
+    var hex = address.slice(2).toLowerCase();
+    var binary = "";
+    for (var i = 0; i < 40; i += 2) {
+      binary += String.fromCharCode(parseInt(hex.slice(i, i + 2), 16));
+    }
+    try {
+      return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    } catch (err) {
+      return "";
+    }
+  }
+
+  function encodeListingStartApp(fromChain, toChain, toToken, amount) {
+    var srcKey = hasOwn(COMPACT_SOURCE_BY_CHAIN, String(fromChain || ""))
+      ? COMPACT_SOURCE_BY_CHAIN[String(fromChain)]
+      : "";
+    var normAmt = normalizeAmount(amount);
+    if (!srcKey || !normAmt) return "";
+    var amtToken = normAmt.replace(".", "p");
+    var rawToChain = String(toChain || "").trim();
+    var rawToToken = String(toToken || "").trim();
+    var lowerChain = rawToChain.toLowerCase();
+
+    if (lowerChain === "solana-mainnet-beta" || lowerChain === "solana" || lowerChain === "sol") {
+      var solTok = /^0x[eE]{40}$/.test(rawToToken)
+        ? "SOL"
+        : (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(rawToToken) ? rawToToken : "");
+      if (!solTok) return "";
+      var solPayload = "ls-" + srcKey + "-" + solTok + "-" + amtToken;
+      return solPayload.length <= 64 ? solPayload : "";
+    }
+
+    var evmChain = resolveChainId(lowerChain) || (/^[1-9]\d{0,9}$/.test(lowerChain) ? lowerChain : "");
+    if (evmChain) {
+      var b64 = encodeAddressBytesBase64Url(rawToToken);
+      if (!b64) return "";
+      var evmPayload = "le-" + srcKey + "-" + evmChain + "-" + b64 + "-" + amtToken;
+      return evmPayload.length <= 64 ? evmPayload : "";
+    }
+    return "";
+  }
 
   function decodeCompact(value) {
-    var match = COMPACT.exec(String(value || "").trim());
-    if (!match) return "";
-    return (
-      "fromChain=" + match[1] +
-      "&fromToken=" + match[2] +
-      "&toChain=" + match[3] +
-      "&toToken=" + match[4] +
-      "&amount=" + match[5].replace("p", ".")
-    );
+    var trimmed = String(value || "").trim();
+    var match = COMPACT.exec(trimmed);
+    if (match) {
+      return (
+        "fromChain=" + match[1] +
+        "&fromToken=" + match[2] +
+        "&toChain=" + match[3] +
+        "&toToken=" + match[4] +
+        "&amount=" + match[5].replace("p", ".")
+      );
+    }
+    var evmMatch = COMPACT_EVM_LISTING.exec(trimmed);
+    if (evmMatch) {
+      var evmAddr = decodeAddressBytesHex(evmMatch[3]);
+      if (!evmAddr) return "";
+      return (
+        "fromChain=" + COMPACT_USDC_SOURCES[evmMatch[1]] +
+        "&fromToken=USDC" +
+        "&toChain=" + evmMatch[2] +
+        "&toToken=" + evmAddr +
+        "&amount=" + evmMatch[4].replace("p", ".")
+      );
+    }
+    var solMatch = COMPACT_SOL_LISTING.exec(trimmed);
+    if (solMatch) {
+      var solAddr = solMatch[2] === "SOL" ? NATIVE_ETH : solMatch[2];
+      return (
+        "fromChain=" + COMPACT_USDC_SOURCES[solMatch[1]] +
+        "&fromToken=USDC" +
+        "&toChain=solana-mainnet-beta" +
+        "&toToken=" + solAddr +
+        "&amount=" + solMatch[3].replace("p", ".")
+      );
+    }
+    return "";
   }
 
   // Plain query strings, compact startapp, and Telegram startapp payloads (query string or base64url).
@@ -293,7 +384,10 @@
     return result;
   }
 
-  root.CoinEasySquidPrefill = { resolve: resolve };
+  root.CoinEasySquidPrefill = {
+    resolve: resolve,
+    encodeListingStartApp: encodeListingStartApp
+  };
 })(typeof globalThis !== "undefined" ? globalThis : this);
 
 if (typeof module !== "undefined" && module.exports) {
