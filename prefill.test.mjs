@@ -288,7 +288,7 @@ test("page config reads a telegram start_param when the URL has no swap query", 
 });
 
 test("page config ignores an invalid pair and keeps saved state", () => {
-  const boot = widgetBoot("?fromChain=Base&fromToken=ETH&toChain=Solana&toToken=USDC&amount=3");
+  const boot = widgetBoot("?fromChain=Base&fromToken=ETH&toChain=Solana&toToken=ETH&amount=3");
   assert.equal(boot.payload.config.loadPreviousStateFromLocalStorage, true);
   assert.equal("initialAssets" in boot.payload.config, false);
   assert.equal(boot.payload.amount, "");
@@ -1035,4 +1035,77 @@ test("Shadow DOM WalletConnect QR nodes pop the panel, confirm copy, and auto-cl
   squidRoot.textContent = "0x8335...2913";
   if (observeTick) observeTick();
   assert.equal(panel.hidden, true);
+});
+
+test("Solana USDC source and compact s-source startapp round-trip Anthropic $ANT and tokenized stocks", () => {
+  const antMint = "ANTBTZQ1EUuTxUs3tfeampxdqTWPHmwyJmcWj4xoAyNe";
+  const solUsdc = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+  assert.deepEqual(
+    resolve(`?fromChain=solana&fromToken=USDC&toChain=solana-mainnet-beta&toToken=${antMint}&amount=5`),
+    {
+      from: { address: solUsdc, chainId: "solana-mainnet-beta" },
+      to: { address: antMint, chainId: "solana-mainnet-beta" },
+      amount: "5",
+    }
+  );
+  // Mixed-case mint is restored even if query passed lowercase
+  assert.deepEqual(
+    resolve(`?fromChain=solana&fromToken=${solUsdc.toLowerCase()}&toChain=solana&toToken=${antMint}&amount=5`),
+    {
+      from: { address: solUsdc, chainId: "solana-mainnet-beta" },
+      to: { address: antMint, chainId: "solana-mainnet-beta" },
+      amount: "5",
+    }
+  );
+  const compact = encodeListingStartApp("solana-mainnet-beta", "solana-mainnet-beta", antMint, "5");
+  assert.equal(compact, `ls-s-${antMint}-5`);
+  assert.ok(compact.length <= 64);
+  assert.deepEqual(resolve("", compact), {
+    from: { address: solUsdc, chainId: "solana-mainnet-beta" },
+    to: { address: antMint, chainId: "solana-mainnet-beta" },
+    amount: "5",
+  });
+});
+
+test("tokenized stock and hot coin quick chips highlight active asset and navigate on tap", () => {
+  const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  assert.match(html, /data-asset-preset="ant"/);
+  assert.match(html, /data-asset-preset="nvdax"/);
+  assert.match(html, /data-asset-preset="spcxc"/);
+
+  const env = loadPage({ platform: "ios", forbidOpen: true });
+  const bar = env.document.createElement("div");
+  bar.id = "asset-presets";
+  const antBtn = env.document.createElement("button");
+  antBtn.setAttribute("data-asset-preset", "ant");
+  const nvdaBtn = env.document.createElement("button");
+  nvdaBtn.setAttribute("data-asset-preset", "nvdax");
+  bar.appendChild(antBtn);
+  bar.appendChild(nvdaBtn);
+  const tipEl = env.document.createElement("p");
+  tipEl.id = "asset-tip";
+
+  env.window.__coineasyBoot = {
+    config: {
+      initialAssets: {
+        from: { address: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", chainId: "solana-mainnet-beta" },
+        to: { address: "ANTBTZQ1EUuTxUs3tfeampxdqTWPHmwyJmcWj4xoAyNe", chainId: "solana-mainnet-beta" },
+      },
+    },
+    amount: "5",
+    startParam: "",
+  };
+  env.listeners.DOMContentLoaded();
+  assert.equal(antBtn.getAttribute("aria-pressed"), "true");
+  assert.equal(nvdaBtn.getAttribute("aria-pressed"), "false");
+  assert.match(tipEl.textContent, /안트로픽/);
+
+  env.listeners.click({
+    preventDefault() {},
+    target: {
+      closest: (sel) => (sel === "[data-asset-preset]" ? nvdaBtn : null),
+    },
+  });
+  assert.equal(env.assigned.length, 1);
+  assert.match(env.assigned[0], /toToken=Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh/);
 });
