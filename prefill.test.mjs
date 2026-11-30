@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
 
-const { resolve } = createRequire(import.meta.url)("./prefill.js");
+const { resolve, encodeListingStartApp } = createRequire(import.meta.url)("./prefill.js");
 
 const BASE_ETH = {
   address: "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
@@ -326,7 +326,7 @@ test("a short custody and fee notice sits directly above the widget", () => {
   assert.ok(noticeAt > 0);
   assert.match(
     html.slice(noticeAt + marker.length),
-    /^\s*(<section class="card card-primary"[\s\S]*?<\/section>\s*)?(<div class="amount-presets"[\s\S]*?<\/div>\s*)?<main id="squid-root"/
+    /^\s*(<section class="card card-primary"[\s\S]*?<\/section>\s*)?(<p class="wallet-browser-hint"[\s\S]*?<\/p>\s*)?(<div class="amount-presets"[\s\S]*?<\/div>\s*)?<main id="squid-root"/
   );
   for (const word of ["공식", "안전", "수익", "이자", "예치", "APY", "APR", "yield"]) {
     assert.equal(notice.toLowerCase().includes(word.toLowerCase()), false, word);
@@ -911,4 +911,128 @@ test("amount preset chips update live widget amount and carry into mobile wallet
   env.window.__coineasyBoot.config.initialAssets.from = BASE_ETH;
   env.listeners.DOMContentLoaded();
   assert.deepEqual([b1.textContent, b2.textContent, b3.textContent], ["0.01 ETH", "0.05 ETH", "0.1 ETH"]);
+});
+
+test("compact listing startapp payloads fit under 64 chars and round-trip EVM and Solana tokens", () => {
+  // Include low control-range byte 0x11 and high byte 0xfe to test raw 20-byte base64url decoding.
+  const evmAddr = "0x0011fe2233445566778899aabbccddeeff001122";
+  const evmPayload = encodeListingStartApp("8453", "56", evmAddr, "5");
+  assert.ok(evmPayload.length > 0 && evmPayload.length <= 64);
+  assert.match(evmPayload, /^[A-Za-z0-9_-]{1,64}$/);
+  assert.deepEqual(resolve("", evmPayload), {
+    from: BASE_USDC,
+    to: { address: evmAddr, chainId: "56" },
+    amount: "5",
+  });
+
+  const antMint = "GpzTUBLEPTFL6S8L8rDY2ABXS9FaXq13cy8UtdYppump";
+  const solPayload = encodeListingStartApp("8453", "solana-mainnet-beta", antMint, "5");
+  assert.ok(solPayload.length > 0 && solPayload.length <= 64);
+  assert.match(solPayload, /^[A-Za-z0-9_-]{1,64}$/);
+  assert.deepEqual(resolve("", solPayload), {
+    from: BASE_USDC,
+    to: { address: antMint, chainId: "solana-mainnet-beta" },
+    amount: "5",
+  });
+});
+
+test("Solana swaps surface Phantom as the top primary wallet button and open Phantom universal link", () => {
+  const env = loadPage({ platform: "ios", forbidOpen: true });
+  const phantomBtn = env.document.createElement("button");
+  phantomBtn.id = "wallet-primary-phantom";
+  phantomBtn.hidden = true;
+  const okxBtn = env.document.createElement("button");
+  okxBtn.id = "wallet-primary-okx";
+  okxBtn.className = "pill pill-primary";
+
+  env.window.__coineasyBoot = {
+    config: {
+      initialAssets: {
+        from: BASE_USDC,
+        to: { address: "GpzTUBLEPTFL6S8L8rDY2ABXS9FaXq13cy8UtdYppump", chainId: "solana-mainnet-beta" },
+      },
+    },
+    amount: "5",
+    startParam: "",
+  };
+  env.listeners.DOMContentLoaded();
+  assert.equal(phantomBtn.hidden, false);
+  assert.equal(okxBtn.className, "pill pill-white");
+
+  env.clickPrimary("phantom");
+  assert.deepEqual(env.opened, [
+    {
+      url:
+        "https://phantom.app/ul/browse/" +
+        encodeURIComponent(env.full) +
+        "?ref=" +
+        encodeURIComponent("https://squidkorea.netlify.app"),
+      opts: { try_instant_view: false },
+    },
+  ]);
+});
+
+test("wallet browser hint appears inside injected EVM or Solana wallet browsers", () => {
+  const env = loadPage({ platform: "unknown", mobileWidth: true });
+  const hint = env.document.createElement("p");
+  hint.id = "wallet-browser-hint";
+  hint.hidden = true;
+  env.window.solana = { isPhantom: true };
+  env.listeners.DOMContentLoaded();
+  assert.equal(hint.hidden, false);
+  assert.equal(env.primary.hidden, true);
+  assert.equal(env.help.hidden, true);
+});
+
+test("Shadow DOM WalletConnect QR nodes pop the panel, confirm copy, and auto-close on connect", () => {
+  const wcUri = "wc:99887766-5544-3322-1100-aabbccddeeff@2?relay-protocol=irn&symKey=11";
+  const qrEl = {
+    uri: wcUri,
+    getAttribute: () => "",
+  };
+  const shadowRoot = {
+    querySelectorAll: (sel) => (sel.includes("wui-qr-code") ? [qrEl] : []),
+  };
+  const modalHost = { shadowRoot };
+  let observeTick = null;
+  const env = loadPage({ forbidOpen: true });
+  const origQueryAll = env.document.querySelectorAll;
+  env.document.querySelectorAll = (sel) => {
+    if (sel === "*") return [modalHost];
+    return origQueryAll(sel);
+  };
+  env.window.MutationObserver = class {
+    constructor(fn) { observeTick = fn; }
+    observe() {}
+  };
+  const squidRoot = env.document.createElement("main");
+  squidRoot.id = "squid-root";
+  squidRoot.textContent = "Connect Wallet";
+
+  // Trigger visibility/harvest via observer callback simulation:
+  new Function("window", "document", readFileSync(new URL("./page.js", import.meta.url), "utf8"))(
+    env.window,
+    env.document
+  );
+  const panel = env.document.getElementById("coineasy-wc");
+  assert.ok(panel);
+  assert.equal(panel.hidden, false);
+  assert.equal(env.document.getElementById("coineasy-wc-uri").value, wcUri);
+
+  // Copy feedback
+  const copyBtn = {
+    textContent: "URI 복사",
+    hasAttribute: (k) => k === "data-wc-copy",
+    getAttribute: () => "",
+  };
+  env.listeners.click({
+    preventDefault() {},
+    target: { closest: (sel) => (sel.includes("data-wc-copy") ? copyBtn : null) },
+  });
+  assert.equal(copyBtn.textContent, "복사 완료 ✓");
+
+  // Auto-close once connected wallet address renders inside #squid-root
+  squidRoot.textContent = "0x8335...2913";
+  if (observeTick) observeTick();
+  assert.equal(panel.hidden, true);
 });

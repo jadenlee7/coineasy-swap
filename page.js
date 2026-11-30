@@ -14,7 +14,8 @@
     "okx wallet": "okx",
     okx: "okx",
     "trust wallet": "trust",
-    trust: "trust"
+    trust: "trust",
+    phantom: "phantom"
   };
 
   function webApp() {
@@ -28,8 +29,21 @@
     return inTelegram() ? webApp() : null;
   }
 
+  function hasInjectedWallet() {
+    return !!(window.ethereum || (window.phantom && window.phantom.solana) || window.solana || window.okxwallet);
+  }
+
   function inWalletBrowser() {
-    return !!(window.ethereum && !inTelegram());
+    return !!(hasInjectedWallet() && !inTelegram());
+  }
+
+  function isSolanaSwap() {
+    var boot = window.__coineasyBoot;
+    var init = boot && boot.config && boot.config.initialAssets ? boot.config.initialAssets : null;
+    if (!init) return false;
+    var f = init.from && init.from.chainId ? String(init.from.chainId) : "";
+    var t = init.to && init.to.chainId ? String(init.to.chainId) : "";
+    return f === "solana-mainnet-beta" || t === "solana-mainnet-beta";
   }
 
   function isMobileUi() {
@@ -57,12 +71,21 @@
   function applyWalletLayout() {
     var inWallet = inWalletBrowser();
     var mobile = isMobileUi();
+    var sol = isSolanaSwap();
     var primary = document.getElementById("wallet-primary");
     var secondary = document.getElementById("wallet-wc-secondary");
     var help = document.getElementById("wallet-help");
+    var hint = document.getElementById("wallet-browser-hint");
+    var primaryPhantom = document.getElementById("wallet-primary-phantom");
+    var primaryOkx = document.getElementById("wallet-primary-okx");
+    var helpPhantom = document.getElementById("wallet-help-phantom");
     if (primary) primary.hidden = inWallet || !mobile;
     if (secondary) secondary.hidden = inWallet || !mobile;
     if (help) help.hidden = inWallet || mobile;
+    if (hint) hint.hidden = !inWallet;
+    if (primaryPhantom) primaryPhantom.hidden = !sol;
+    if (helpPhantom) helpPhantom.hidden = !sol;
+    if (primaryOkx) primaryOkx.className = sol ? "pill pill-white" : "pill pill-primary";
   }
 
   var tgAtBoot = getTg();
@@ -151,18 +174,22 @@
   }
 
   function nativeLinks(u) {
+    var ref = encodeURIComponent((window.location && window.location.origin) || "https://squidkorea.netlify.app");
     return {
       metamask: "metamask://dapp/" + pathOnly(u),
       trust: "trust://open_url?coin_id=60&url=" + encodeURIComponent(u),
-      okx: "okx://wallet/dapp/url?dappUrl=" + encodeURIComponent(u)
+      okx: "okx://wallet/dapp/url?dappUrl=" + encodeURIComponent(u),
+      phantom: "phantom://browse/" + encodeURIComponent(u) + "?ref=" + ref
     };
   }
 
   function httpsLinks(u) {
+    var ref = encodeURIComponent((window.location && window.location.origin) || "https://squidkorea.netlify.app");
     return {
       metamask: "https://metamask.app.link/dapp/" + pathOnly(u),
       trust: "https://link.trustwallet.com/open_url?coin_id=60&url=" + encodeURIComponent(u),
       okx: "https://web3.okx.com/download?deeplink=" + encodeURIComponent("okx://wallet/dapp/url?dappUrl=" + encodeURIComponent(u)),
+      phantom: "https://phantom.app/ul/browse/" + encodeURIComponent(u) + "?ref=" + ref,
       browser: u
     };
   }
@@ -278,6 +305,7 @@
 
   var wcPanel = null;
   var wcCurrentUri = "";
+  var wcDismissedUri = "";
 
   function copyText(text) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -357,10 +385,12 @@
     return wcPanel;
   }
 
-  function showWcPanel(uri) {
+  function showWcPanel(uri, force) {
     if (!inTelegram() || !uri) return;
     var wcUri = extractWcUri(uri) || (/^wc:/i.test(uri) ? uri : "");
     if (!wcUri) return;
+    if (!force && wcUri === wcDismissedUri) return;
+    if (wcUri !== wcDismissedUri) wcDismissedUri = "";
     wcCurrentUri = wcUri;
     var panel = ensureWcPanel();
     if (!panel) return;
@@ -372,6 +402,7 @@
   }
 
   function hideWcPanel() {
+    if (wcCurrentUri) wcDismissedUri = wcCurrentUri;
     if (wcPanel) wcPanel.hidden = true;
   }
 
@@ -383,7 +414,7 @@
     var href = String(url);
     var wcUri = extractWcUri(href);
     if (wcUri) {
-      showWcPanel(wcUri);
+      showWcPanel(wcUri, true);
       return null;
     }
     if (/^https?:\/\//i.test(href)) {
@@ -404,6 +435,10 @@
       if (wcTarget.hasAttribute("data-wc-copy")) {
         event.preventDefault();
         copyText(wcCurrentUri);
+        wcTarget.textContent = "복사 완료 ✓";
+        try {
+          window.setTimeout(function () { wcTarget.textContent = "URI 복사"; }, 1800);
+        } catch (e) {}
         return;
       }
       var wcKind = wcTarget.getAttribute("data-wc");
@@ -426,7 +461,7 @@
     var target = event.target && event.target.closest ? event.target.closest("[data-open],[data-external]") : null;
     if (!target) return;
     var kind = target.getAttribute("data-open");
-    if (kind === "metamask" || kind === "trust" || kind === "okx" || kind === "browser") {
+    if (kind === "metamask" || kind === "trust" || kind === "okx" || kind === "phantom" || kind === "browser") {
       event.preventDefault();
       if (target.getAttribute("data-wallet-browser") === "1" && kind !== "browser") {
         openInWalletBrowser(kind);
@@ -468,15 +503,65 @@
     return found;
   }
 
-  function harvestWcUri(root) {
+  function observeShadowRoot(sr) {
+    if (!sr || sr.__coineasyObserved || !window.MutationObserver) return;
+    sr.__coineasyObserved = true;
+    try {
+      new window.MutationObserver(function () { harvestWcUri(sr, 0); checkWcConnected(); }).observe(
+        sr,
+        { childList: true, subtree: true, attributes: true, attributeFilter: ["uri", "data-uri"] }
+      );
+    } catch (e) {}
+  }
+
+  function harvestWcUri(root, depth) {
     if (!inTelegram()) return;
+    var level = typeof depth === "number" ? depth : 0;
+    if (level > 6) return;
     var scope = root && root.querySelectorAll ? root : document;
     var nodes = [];
-    try { nodes = scope.querySelectorAll ? scope.querySelectorAll("wcm-qrcode, w3m-qrcode") : []; } catch (e) {}
+    try {
+      nodes = scope.querySelectorAll
+        ? scope.querySelectorAll('wcm-qrcode, w3m-qrcode, wui-qr-code, [uri^="wc:"], [data-uri^="wc:"]')
+        : [];
+    } catch (e) {}
     for (var i = 0; i < nodes.length; i++) {
       var uri = nodes[i].uri || (nodes[i].getAttribute && (nodes[i].getAttribute("uri") || nodes[i].getAttribute("data-uri"))) || "";
       if (uri) showWcPanel(uri);
     }
+    var all = [];
+    try { all = scope.querySelectorAll ? scope.querySelectorAll("*") : []; } catch (e2) {}
+    for (var j = 0; j < all.length; j++) {
+      var sr = all[j] && all[j].shadowRoot;
+      if (sr) {
+        observeShadowRoot(sr);
+        harvestWcUri(sr, level + 1);
+      }
+    }
+  }
+
+  function checkWcConnected() {
+    if (!wcPanel || wcPanel.hidden) return;
+    var root = document.getElementById("squid-root");
+    var txt = (root && root.textContent) || "";
+    if (
+      /0x[0-9a-fA-F]{4}(?:\.{2,3}|\u2026)[0-9a-fA-F]{4}/.test(txt) ||
+      /[1-9A-HJ-NP-Za-km-z]{4}(?:\.{2,3}|\u2026)[1-9A-HJ-NP-Za-km-z]{4}/.test(txt)
+    ) {
+      hideWcPanel();
+    }
+  }
+
+  if (window.Element && window.Element.prototype && typeof window.Element.prototype.attachShadow === "function") {
+    var origAttachShadow = window.Element.prototype.attachShadow;
+    window.Element.prototype.attachShadow = function (init) {
+      var sr = origAttachShadow.call(this, init);
+      if (init && init.mode === "open") {
+        observeShadowRoot(sr);
+        harvestWcUri(sr, 0);
+      }
+      return sr;
+    };
   }
 
   function kickRelayer() {
@@ -557,19 +642,23 @@
 
   if (window.MutationObserver) {
     try {
-      new MutationObserver(function () { scanWalletList(); harvestWcUri(document); }).observe(
+      new window.MutationObserver(function () { scanWalletList(); harvestWcUri(document, 0); checkWcConnected(); }).observe(
         document.documentElement || document.body,
         { childList: true, subtree: true }
       );
     } catch (e) {}
   }
   scanWalletList();
-  harvestWcUri(document);
+  harvestWcUri(document, 0);
 
-  applyWalletLayout();
-  syncAmountPresets();
-  try { document.addEventListener("DOMContentLoaded", syncAmountPresets); } catch (e) {}
-  try { window.addEventListener("load", syncAmountPresets); } catch (e) {}
+  function syncBootUi() {
+    applyWalletLayout();
+    syncAmountPresets();
+  }
+
+  syncBootUi();
+  try { document.addEventListener("DOMContentLoaded", syncBootUi); } catch (e) {}
+  try { window.addEventListener("load", syncBootUi); } catch (e) {}
   try { window.addEventListener("resize", applyWalletLayout); } catch (e) {}
   try { window.addEventListener("orientationchange", applyWalletLayout); } catch (e) {}
 })();

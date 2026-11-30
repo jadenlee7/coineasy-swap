@@ -15,11 +15,14 @@
   <section class="card card-primary" id="wallet-primary" hidden>
     <p class="lead">지갑 앱 안에서 열면 연결과 서명이 지갑에서 바로 진행됩니다.</p>
     <div class="wallet-links wallet-links-primary">
-      <button type="button" class="pill pill-primary" data-open="okx" data-wallet-browser="1">OKX 앱에서 열기</button>
+      <button type="button" class="pill pill-primary" id="wallet-primary-phantom" data-open="phantom" data-wallet-browser="1" hidden>Phantom 앱에서 열기</button>
+      <button type="button" class="pill pill-primary" id="wallet-primary-okx" data-open="okx" data-wallet-browser="1">OKX 앱에서 열기</button>
       <button type="button" class="pill pill-white" data-open="metamask" data-wallet-browser="1">MetaMask 앱에서 열기</button>
       <button type="button" class="pill pill-white" data-open="trust" data-wallet-browser="1">Trust 앱에서 열기</button>
     </div>
   </section>
+
+  <p class="wallet-browser-hint" id="wallet-browser-hint" hidden>지갑 브라우저 안입니다 — 위젯에서 지갑 연결을 눌러 바로 서명하세요.</p>
 
   <div class="amount-presets" id="amount-presets" role="group" aria-label="스왑 수량 빠른 선택" hidden>
     <button type="button" class="pill pill-chip" data-amount-preset="5">$5</button>
@@ -38,6 +41,7 @@
     <h2>지갑 연결이 안 되면</h2>
     <p>텔레그램 안에서는 <b>WalletConnect</b>를 고르면 가장 잘 돼요. 그래도 안 되면 지갑 앱에서 바로 열어 주세요. 수량은 그대로 채워져요.</p>
     <div class="wallet-links">
+      <button type="button" class="pill pill-white" id="wallet-help-phantom" data-open="phantom" hidden>Phantom으로 열기</button>
       <button type="button" class="pill pill-white" data-open="metamask">MetaMask로 열기</button>
       <button type="button" class="pill pill-white" data-open="trust">Trust로 열기</button>
       <button type="button" class="pill pill-white" data-open="okx">OKX로 열기</button>
