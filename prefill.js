@@ -7,7 +7,10 @@
     arbitrum: "42161",
     base: "8453",
     optimism: "10",
-    polygon: "137"
+    polygon: "137",
+    solana: "solana-mainnet-beta",
+    sol: "solana-mainnet-beta",
+    "solana-mainnet-beta": "solana-mainnet-beta"
   };
 
   var ALLOWED_CHAIN_IDS = {};
@@ -18,6 +21,7 @@
   }
 
   var NATIVE_ETH = "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
+  var SOLANA_USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 
   var TOKEN_ADDRESSES = {
     eth: {
@@ -28,12 +32,16 @@
       // Polygon's native asset is POL. Squid lists ETH on Polygon as WETH.
       "137": "0x7ceb23fd6bc0add59e62ac25578270cff1b9f619"
     },
+    sol: {
+      "solana-mainnet-beta": NATIVE_ETH
+    },
     usdc: {
       "1": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
       "42161": "0xaf88d065e77c8cc2239327c5edb3a432268e5831",
       "8453": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
       "10": "0x0b2c639c533813f4aa9d7837caf62653d097ff85",
-      "137": "0x3c499c542cef5e3811e1192ce70d8cc03d5c3359"
+      "137": "0x3c499c542cef5e3811e1192ce70d8cc03d5c3359",
+      "solana-mainnet-beta": SOLANA_USDC
     }
   };
 
@@ -44,7 +52,7 @@
   var USDC_CHAIN_BY_ADDRESS = {};
   for (var usdcChain in TOKEN_ADDRESSES.usdc) {
     if (hasOwn(TOKEN_ADDRESSES.usdc, usdcChain)) {
-      USDC_CHAIN_BY_ADDRESS[TOKEN_ADDRESSES.usdc[usdcChain]] = usdcChain;
+      USDC_CHAIN_BY_ADDRESS[TOKEN_ADDRESSES.usdc[usdcChain].toLowerCase()] = usdcChain;
     }
   }
 
@@ -123,10 +131,17 @@
 
   // Compact startapp: 8453-USDC-42161-ETH-100 (dot in amount becomes p). Stays under Telegram's 64-char limit.
   var COMPACT = /^(\d{1,9})-([A-Za-z][A-Za-z0-9]{1,9})-(\d{1,9})-([A-Za-z][A-Za-z0-9]{1,9})-([0-9]+(?:p[0-9]+)?)$/;
-  var COMPACT_USDC_SOURCES = { b: "8453", a: "42161", e: "1" };
-  var COMPACT_SOURCE_BY_CHAIN = { "8453": "b", "42161": "a", "1": "e" };
-  var COMPACT_EVM_LISTING = /^le-([bae])-([1-9]\d{0,9})-([A-Za-z0-9_-]{27})-([0-9]+(?:p[0-9]+)?)$/;
-  var COMPACT_SOL_LISTING = /^ls-([bae])-(SOL|[1-9A-HJ-NP-Za-km-z]{32,44})-([0-9]+(?:p[0-9]+)?)$/;
+  var COMPACT_USDC_SOURCES = { b: "8453", a: "42161", e: "1", s: "solana-mainnet-beta" };
+  var COMPACT_SOURCE_BY_CHAIN = {
+    "8453": "b",
+    "42161": "a",
+    "1": "e",
+    "solana-mainnet-beta": "s",
+    solana: "s",
+    sol: "s"
+  };
+  var COMPACT_EVM_LISTING = /^le-([baes])-([1-9]\d{0,9})-([A-Za-z0-9_-]{27})-([0-9]+(?:p[0-9]+)?)$/;
+  var COMPACT_SOL_LISTING = /^ls-([baes])-(SOL|[1-9A-HJ-NP-Za-km-z]{32,44})-([0-9]+(?:p[0-9]+)?)$/;
 
   function decodeAddressBytesHex(b64url) {
     if (!/^[A-Za-z0-9_-]{27}$/.test(b64url)) return "";
@@ -160,8 +175,9 @@
   }
 
   function encodeListingStartApp(fromChain, toChain, toToken, amount) {
-    var srcKey = hasOwn(COMPACT_SOURCE_BY_CHAIN, String(fromChain || ""))
-      ? COMPACT_SOURCE_BY_CHAIN[String(fromChain)]
+    var fromKeyRaw = String(fromChain || "").trim().toLowerCase();
+    var srcKey = hasOwn(COMPACT_SOURCE_BY_CHAIN, fromKeyRaw)
+      ? COMPACT_SOURCE_BY_CHAIN[fromKeyRaw]
       : "";
     var normAmt = normalizeAmount(amount);
     if (!srcKey || !normAmt) return "";
@@ -179,7 +195,8 @@
       return solPayload.length <= 64 ? solPayload : "";
     }
 
-    var evmChain = resolveChainId(lowerChain) || (/^[1-9]\d{0,9}$/.test(lowerChain) ? lowerChain : "");
+    var evmChain = (!/^sol(?:ana(?:-mainnet-beta)?)?$/.test(lowerChain) && resolveChainId(lowerChain))
+      || (/^[1-9]\d{0,9}$/.test(lowerChain) ? lowerChain : "");
     if (evmChain) {
       var b64 = encodeAddressBytesBase64Url(rawToToken);
       if (!b64) return "";
@@ -262,6 +279,16 @@
       return { address: bySymbol[chainId], chainId: chainId };
     }
 
+    if (chainId === "solana-mainnet-beta") {
+      if (tokenLower === SOLANA_USDC.toLowerCase()) {
+        return { address: SOLANA_USDC, chainId: chainId };
+      }
+      if (/^0x[e]{40}$/.test(tokenLower)) {
+        return { address: NATIVE_ETH, chainId: chainId };
+      }
+      return null;
+    }
+
     if (!/^0x[0-9a-f]{40}$/.test(tokenLower)) return null;
     var symbols = ["eth", "usdc"];
     for (var i = 0; i < symbols.length; i++) {
@@ -273,7 +300,7 @@
     return null;
   }
 
-  // Listing buttons always fund from an allowlisted asset (USDC/ETH), while the
+  // Listing buttons always fund from an allowlisted asset (USDC/ETH/SOL), while the
   // destination may be any validated Squid catalog token contract/mint/denom.
   function resolveDestinationAsset(chainRaw, tokenRaw) {
     var rawChain = String(chainRaw || "").trim();
@@ -284,7 +311,8 @@
     if (allowlisted) return allowlisted;
 
     var chainLower = rawChain.toLowerCase();
-    var evmChain = resolveChainId(chainLower) || (/^[1-9]\d{0,9}$/.test(chainLower) ? chainLower : "");
+    var isSolChain = chainLower === "solana-mainnet-beta" || chainLower === "solana" || chainLower === "sol";
+    var evmChain = (!isSolChain && resolveChainId(chainLower)) || (/^[1-9]\d{0,9}$/.test(chainLower) ? chainLower : "");
     if (evmChain) {
       if (!/^0x[0-9a-fA-F]{40}$/.test(rawToken) || /^0x0{40}$/i.test(rawToken)) {
         return null;

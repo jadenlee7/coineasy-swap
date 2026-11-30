@@ -62,3 +62,12 @@ a { color: inherit; }
 .pill-chip[aria-pressed="true"] { background: var(--squid-neon); color: var(--squid-black); box-shadow: none; }
 .pill[hidden], .wallet-browser-hint[hidden] { display: none !important; }
 .wallet-browser-hint { max-width: 480px; margin: 8px auto; padding: 10px 14px; border-radius: 14px; background: var(--squid-card); color: var(--squid-neon); font-size: 12px; line-height: 1.45; text-align: center; box-shadow: inset 0 0 0 1px var(--squid-line); word-break: keep-all; }
+
+.asset-spotlight { max-width: 480px; margin: 10px auto; padding: 14px; border-radius: 20px; background: var(--squid-card); box-shadow: inset 0 0 0 1px var(--squid-line); }
+.asset-spotlight-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.asset-spotlight-title { font-size: 13px; font-weight: 600; color: var(--squid-white); }
+.asset-spotlight-sub { font-size: 11px; color: var(--squid-grey); }
+.asset-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pill-asset { background: #161616; color: var(--squid-white); font-size: 12px; padding: 8px 12px; box-shadow: inset 0 0 0 1px #2E2E2E; }
+.pill-asset[aria-pressed="true"] { background: var(--squid-lavender); color: #000000; box-shadow: none; }
+.asset-tip { margin-top: 10px; color: var(--squid-grey); font-size: 11.5px; line-height: 1.45; word-break: keep-all; }

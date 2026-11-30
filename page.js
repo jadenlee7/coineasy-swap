@@ -169,6 +169,107 @@
     syncAmountPresets();
   }
 
+  var ASSET_PRESETS = {
+    ant: {
+      fromChain: "solana-mainnet-beta",
+      toChain: "solana-mainnet-beta",
+      toToken: "ANTBTZQ1EUuTxUs3tfeampxdqTWPHmwyJmcWj4xoAyNe",
+      tip: "안트로픽($ANT, Sunrise 지원): 솔라나 USDC → $ANT로 스왑해요. 모바일은 Phantom 앱에서 열기를 누르면 서명까지 한 번에 끝나요."
+    },
+    nvdax: {
+      fromChain: "solana-mainnet-beta",
+      toChain: "solana-mainnet-beta",
+      toToken: "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh",
+      tip: "엔비디아($NVDAx): 별도 증권 계좌 없이 솔라나 USDC로 바로 스왑해 내 지갑에 보관할 수 있어요."
+    },
+    tslax: {
+      fromChain: "solana-mainnet-beta",
+      toChain: "solana-mainnet-beta",
+      toToken: "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB",
+      tip: "테슬라($TSLAx): 솔라나 USDC로 바로 스왑해요. 다른 체인 USDC가 있다면 먼저 솔라나 USDC로 바꾼 뒤 진행해 주세요."
+    },
+    openai: {
+      fromChain: "solana-mainnet-beta",
+      toChain: "solana-mainnet-beta",
+      toToken: "PreweJYECqtQwBtpxHL171nL2K6umo692gTm7Q3rpgF",
+      tip: "OpenAI($OPENAI PreStocks): 솔라나 USDC → $OPENAI 경로가 채워졌어요. Phantom 지갑 연결 후 바로 스왑할 수 있어요."
+    },
+    spcxc: {
+      fromChain: "8453",
+      toChain: "8453",
+      toToken: "0xb2000000000000000000007b9fcbd005511acbd5",
+      tip: "SpaceX($SPCXc): Base 체인 USDC로 바로 스왑할 수 있는 토큰화 주식이에요. OKX·MetaMask에서 바로 서명해 보세요."
+    },
+    virtual: {
+      fromChain: "8453",
+      toChain: "8453",
+      toToken: "0x0b3e328455c4059eeb9e3f84b5543f74e24e7e1b",
+      tip: "$VIRTUAL: Base 생태계 대표 AI 에이전트 토큰이에요. Base USDC에서 바로 스왑할 수 있어요."
+    },
+    zora: {
+      fromChain: "8453",
+      toChain: "8453",
+      toToken: "0x1111111111166b7fe7bd91427724b487980afc69",
+      tip: "$ZORA: Base 크리에이터 네트워크 토큰이에요. 상단 $5·$20·$100 버튼으로 수량을 빠르게 바꿀 수 있어요."
+    }
+  };
+
+  var DEFAULT_ASSET_TIP = "팁: 안트로픽($ANT)·엔비디아·테슬라·OpenAI는 솔라나 USDC + Phantom 앱에서 열기로 서명하면 가장 빨라요. 다른 체인 USDC는 먼저 솔라나 USDC로 스왑해 주세요.";
+
+  function syncAssetPresets() {
+    var bar = document.getElementById("asset-presets");
+    var tipEl = document.getElementById("asset-tip");
+    if (!bar) return;
+    var boot = window.__coineasyBoot;
+    var toAsset = boot && boot.config && boot.config.initialAssets && boot.config.initialAssets.to
+      ? boot.config.initialAssets.to
+      : null;
+    var toAddr = toAsset && toAsset.address ? String(toAsset.address) : "";
+    var activeKey = "";
+    for (var k in ASSET_PRESETS) {
+      if (Object.prototype.hasOwnProperty.call(ASSET_PRESETS, k)) {
+        if (ASSET_PRESETS[k].toToken.toLowerCase() === toAddr.toLowerCase()) {
+          activeKey = k;
+          break;
+        }
+      }
+    }
+    var buttons = bar.children || [];
+    for (var i = 0; i < buttons.length; i++) {
+      var btn = buttons[i];
+      var key = btn.getAttribute ? btn.getAttribute("data-asset-preset") : "";
+      if (btn.setAttribute) {
+        btn.setAttribute("aria-pressed", key && key === activeKey ? "true" : "false");
+      }
+    }
+    if (tipEl) {
+      tipEl.textContent = activeKey && ASSET_PRESETS[activeKey]
+        ? ASSET_PRESETS[activeKey].tip
+        : DEFAULT_ASSET_TIP;
+    }
+  }
+
+  function applyAssetPreset(key) {
+    var cleanKey = String(key || "").trim().toLowerCase();
+    if (!Object.prototype.hasOwnProperty.call(ASSET_PRESETS, cleanKey)) return;
+    var spec = ASSET_PRESETS[cleanKey];
+    var boot = window.__coineasyBoot;
+    var amt = String(amountOverride || (boot && boot.amount) || "5");
+    if (!/^(?:0|[1-9]\d{0,8})(?:\.\d{1,18})?$/.test(amt) || amt === "0.01" || amt === "0.05" || amt === "0.1") {
+      amt = "5";
+    }
+    var params = new URLSearchParams();
+    params.set("fromChain", spec.fromChain);
+    params.set("fromToken", "USDC");
+    params.set("toChain", spec.toChain);
+    params.set("toToken", spec.toToken);
+    params.set("amount", amt);
+    var nextUrl = (window.location.origin || "") + (window.location.pathname || "/") + "?" + params.toString();
+    try {
+      window.location.assign(nextUrl);
+    } catch (e) {}
+  }
+
   function pathOnly(u) {
     return u.replace(/^https?:\/\//, "");
   }
@@ -449,6 +550,15 @@
         return;
       }
     }
+    var assetBar = document.getElementById("asset-presets");
+    var assetBtn = assetBar && !assetBar.hidden && event.target && event.target.closest
+      ? event.target.closest("[data-asset-preset]")
+      : null;
+    if (assetBtn && assetBtn.hasAttribute && assetBtn.hasAttribute("data-asset-preset")) {
+      event.preventDefault();
+      applyAssetPreset(assetBtn.getAttribute("data-asset-preset"));
+      return;
+    }
     var presetBar = document.getElementById("amount-presets");
     var presetBtn = presetBar && !presetBar.hidden && event.target && event.target.closest
       ? event.target.closest("[data-amount-preset]")
@@ -653,6 +763,7 @@
 
   function syncBootUi() {
     applyWalletLayout();
+    syncAssetPresets();
     syncAmountPresets();
   }
 
