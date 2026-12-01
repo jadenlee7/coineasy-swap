@@ -473,6 +473,10 @@ function loadPage(options = {}) {
       get() { return this._html || ""; },
       set(v) {
         this._html = String(v);
+        if (!this._html) {
+          this.children = [];
+          this.firstChild = null;
+        }
         for (const match of this._html.matchAll(/id="([^"]+)"/g)) {
           if (!elementsById[match[1]]) {
             const child = makeEl("div");
@@ -1126,4 +1130,73 @@ test("tokenized stock and hot coin quick chips highlight active asset and naviga
   });
   assert.equal(env.assigned.length, 1);
   assert.match(env.assigned[0], /toToken=Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh/);
+});
+
+test("asset spotlight renders hyperlinked latest news and opens headlines via Telegram openLink", async () => {
+  const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  assert.match(html, /id="asset-news"/);
+  assert.match(html, /id="asset-news-more"/);
+  assert.match(html, /id="asset-news-list"/);
+
+  const env = loadPage({ platform: "ios", forbidOpen: true });
+  const bar = env.document.createElement("div");
+  bar.id = "asset-presets";
+  const newsBox = env.document.createElement("div");
+  newsBox.id = "asset-news";
+  newsBox.hidden = true;
+  const newsMore = env.document.createElement("a");
+  newsMore.id = "asset-news-more";
+  const newsList = env.document.createElement("ul");
+  newsList.id = "asset-news-list";
+
+  const fetchedUrls = [];
+  env.window.fetch = async (url) => {
+    fetchedUrls.push(url);
+    return {
+      ok: true,
+      json: async () => ({
+        moreUrl: "https://news.google.com/search?q=Anthropic&hl=ko&gl=KR&ceid=KR:ko",
+        items: [
+          {
+            title: "Anthropic 신규 AI 모델 공개 소식",
+            url: "https://news.google.com/rss/articles/CBMiTestArticle123",
+            source: "연합뉴스",
+            date: "11/30",
+          },
+        ],
+      }),
+    };
+  };
+
+  env.window.__coineasyBoot = {
+    config: {
+      initialAssets: {
+        from: { address: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", chainId: "solana-mainnet-beta" },
+        to: { address: "ANTBTZQ1EUuTxUs3tfeampxdqTWPHmwyJmcWj4xoAyNe", chainId: "solana-mainnet-beta" },
+      },
+    },
+    amount: "5",
+    startParam: "",
+  };
+
+  env.listeners.DOMContentLoaded();
+  await new Promise((r) => setTimeout(r, 10));
+
+  assert.equal(newsBox.hidden, false);
+  assert.deepEqual(fetchedUrls, ["/api/news?asset=ant"]);
+  assert.equal(newsMore.href, "https://news.google.com/search?q=Anthropic&hl=ko&gl=KR&ceid=KR:ko");
+  assert.equal(newsList.children.length, 1);
+  const linkNode = newsList.children[0].children[0];
+  assert.equal(linkNode.href, "https://news.google.com/rss/articles/CBMiTestArticle123");
+  assert.match(linkNode.textContent, /Anthropic 신규 AI 모델 공개 소식/);
+
+  env.listeners.click({
+    preventDefault() {},
+    target: {
+      closest: (sel) => (sel.includes("data-external") ? linkNode : null),
+    },
+  });
+  assert.deepEqual(env.opened, [
+    { url: "https://news.google.com/rss/articles/CBMiTestArticle123", opts: { try_instant_view: false } },
+  ]);
 });

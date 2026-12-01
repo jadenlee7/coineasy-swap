@@ -315,6 +315,111 @@
     return map[String(chainId || "")] || String(chainId || "");
   }
 
+  var NEWS_QUERIES = {
+    ant: '("안트로픽" OR "Anthropic") AI',
+    nvdax: '("엔비디아" OR "NVIDIA") NVDA',
+    tslax: '("테슬라" OR "Tesla") TSLA',
+    spyx: '"S&P 500" 증시',
+    openai: '("OpenAI" OR "오픈AI") ChatGPT',
+    spcxc: '("SpaceX" OR "스페이스X") 스타십',
+    vvv: '("Venice Token" OR "Venice AI") VVV',
+    pengu: '("Pudgy Penguins" OR "PENGU")',
+    virtual: '"Virtuals Protocol" VIRTUAL',
+    zora: '"Zora" Base crypto'
+  };
+  var lastNewsRequestKey = "";
+
+  function googleNewsUrl(query) {
+    return "https://news.google.com/search?q=" + encodeURIComponent(query) + "&hl=ko&gl=KR&ceid=KR:ko";
+  }
+
+  function newsEndpointBase() {
+    var loc = window.location || {};
+    var host = String(loc.hostname || loc.origin || "").toLowerCase();
+    if (host.indexOf("netlify.app") !== -1) return "";
+    return "https://squidkorea.netlify.app";
+  }
+
+  function loadAssetNews(activeKey, toChain, toAddr) {
+    var box = document.getElementById("asset-news");
+    var more = document.getElementById("asset-news-more");
+    var list = document.getElementById("asset-news-list");
+    if (!box || !more || !list) return;
+    if (!activeKey && (!toAddr || CANONICAL_SKIP_DYOR[String(toAddr).toLowerCase()])) {
+      box.hidden = true;
+      lastNewsRequestKey = "";
+      return;
+    }
+    var searchQuery = activeKey && NEWS_QUERIES[activeKey]
+      ? NEWS_QUERIES[activeKey]
+      : (chainLabel(toChain) + " " + String(toAddr).slice(0, 10) + " crypto");
+    more.href = googleNewsUrl(searchQuery);
+    more.textContent = (activeKey ? "최신 뉴스 더보기 ↗" : "토큰 뉴스 검색 ↗");
+    box.hidden = false;
+
+    var reqKey = activeKey ? ("asset:" + activeKey) : ("q:" + toChain + ":" + toAddr);
+    if (reqKey === lastNewsRequestKey) return;
+    lastNewsRequestKey = reqKey;
+    list.innerHTML = "";
+
+    var fallbackLi = document.createElement("li");
+    var fallbackA = document.createElement("a");
+    fallbackA.href = more.href;
+    fallbackA.target = "_blank";
+    fallbackA.rel = "noopener noreferrer";
+    fallbackA.setAttribute("data-external", "");
+    fallbackA.textContent = "실시간 주요 헤드라인 불러오는 중 · 탭하면 바로 열려요 ↗";
+    fallbackLi.appendChild(fallbackA);
+    list.appendChild(fallbackLi);
+
+    if (typeof window.fetch !== "function") return;
+    var apiUrl = newsEndpointBase() + "/api/news?" + (
+      activeKey
+        ? ("asset=" + encodeURIComponent(activeKey))
+        : ("q=" + encodeURIComponent(chainLabel(toChain) + " " + String(toAddr).slice(0, 10)))
+    );
+    try {
+      window.fetch(apiUrl).then(function (resp) {
+        if (!resp || !resp.ok) return null;
+        return resp.json();
+      }).then(function (data) {
+        if (lastNewsRequestKey !== reqKey || !data) return;
+        if (data.moreUrl && String(data.moreUrl).indexOf("https://news.google.com/") === 0) {
+          more.href = data.moreUrl;
+        }
+        var items = Array.isArray(data.items) ? data.items : [];
+        if (!items.length) {
+          fallbackA.textContent = "Google 뉴스에서 관련 최신 기사 바로 확인하기 ↗";
+          return;
+        }
+        list.innerHTML = "";
+        for (var i = 0; i < items.length && i < 2; i++) {
+          var it = items[i];
+          if (!it || !it.title || String(it.url || "").indexOf("https://news.google.com/") !== 0) continue;
+          var li = document.createElement("li");
+          var a = document.createElement("a");
+          a.href = it.url;
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          a.setAttribute("data-external", "");
+          a.textContent = "• " + String(it.title);
+          li.appendChild(a);
+          if (it.source || it.date) {
+            var meta = document.createElement("span");
+            meta.className = "asset-news-meta";
+            meta.textContent = "(" + [it.source, it.date].filter(Boolean).join(" · ") + ")";
+            li.appendChild(meta);
+          }
+          list.appendChild(li);
+        }
+      }).catch(function () {
+        if (lastNewsRequestKey === reqKey) {
+          fallbackA.textContent = "Google 뉴스에서 관련 최신 기사 바로 확인하기 ↗";
+        }
+      });
+    } catch (e) {}
+  }
+
   function syncAssetPresets() {
     var bar = document.getElementById("asset-presets");
     var tipEl = document.getElementById("asset-tip");
@@ -403,6 +508,7 @@
     }
     if (linksWrap) linksWrap.hidden = !anyLink;
     if (noteEl) noteEl.hidden = !anyLink;
+    loadAssetNews(activeKey, toChain, toAddr);
   }
 
   function applyAssetPreset(key) {
