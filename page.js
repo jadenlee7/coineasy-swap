@@ -174,57 +174,163 @@
       fromChain: "solana-mainnet-beta",
       toChain: "solana-mainnet-beta",
       toToken: "ANTBTZQ1EUuTxUs3tfeampxdqTWPHmwyJmcWj4xoAyNe",
-      tip: "안트로픽($ANT, Sunrise 지원): 솔라나 USDC → $ANT로 스왑해요. 모바일은 Phantom 앱에서 열기를 누르면 서명까지 한 번에 끝나요."
+      route: "추천 루트: Solana USDC → $ANT (Solana) · Phantom 원탭 서명 권장",
+      tip: "인사이트: Claude AI 개발사 Anthropic 지분 가치에 연동된 토큰화 증권(Backpack Securities 발행 · Sunrise 지원)이에요. DYOR 체크: 발행사 약관·상환 조건과 온체인 유동성 깊이를 확인하세요 (타 체인 USDC는 먼저 솔라나 USDC로 스왑).",
+      researchUrl: "https://www.sunrise.xyz/",
+      researchLabel: "Sunrise 공식"
     },
     nvdax: {
       fromChain: "solana-mainnet-beta",
       toChain: "solana-mainnet-beta",
       toToken: "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh",
-      tip: "엔비디아($NVDAx): 별도 증권 계좌 없이 솔라나 USDC로 바로 스왑해 내 지갑에 보관할 수 있어요."
+      route: "추천 루트: Solana USDC → $NVDAx (Solana) · 무계좌 온체인 보관",
+      tip: "인사이트: AI 반도체 대표주 NVIDIA 주가를 1:1 실물 담보로 추종하는 Backed Finance(xStocks) 토큰이에요. DYOR 체크: 미국 정규장 외 시간대 스프레드(괴리율)와 발행사 준비금 공시를 확인하세요.",
+      researchUrl: "https://xstocks.fi/",
+      researchLabel: "xStocks 공시"
     },
     tslax: {
       fromChain: "solana-mainnet-beta",
       toChain: "solana-mainnet-beta",
       toToken: "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB",
-      tip: "테슬라($TSLAx): 솔라나 USDC로 바로 스왑해요. 다른 체인 USDC가 있다면 먼저 솔라나 USDC로 바꾼 뒤 진행해 주세요."
+      route: "추천 루트: Solana USDC → $TSLAx (Solana) · 소수점 단위 스왑 가능",
+      tip: "인사이트: 전기차·로보틱스 기업 Tesla 주가를 1:1 추종하는 xStocks 실물 담보 토큰이에요. DYOR 체크: 의결권 미포함 구조와 미 증시 개장/휴장 시 유동성 차이를 비교해 보세요.",
+      researchUrl: "https://xstocks.fi/",
+      researchLabel: "xStocks 공시"
+    },
+    spyx: {
+      fromChain: "solana-mainnet-beta",
+      toChain: "solana-mainnet-beta",
+      toToken: "XsoCS1TfEyfFhfvj8EtZ528L3CaKBDBRqRapnBbDF2W",
+      route: "추천 루트: Solana USDC → $SPYX (Solana) · 미 대형주 500 분산 노출",
+      tip: "인사이트: S&P 500 ETF 가치를 온체인에서 추종하는 xStocks 담보형 토큰이에요. DYOR 체크: 기초 ETF 추적 오차와 솔라나 DEX 풀 슬리피지를 확인하세요.",
+      researchUrl: "https://xstocks.fi/",
+      researchLabel: "xStocks 공시"
     },
     openai: {
       fromChain: "solana-mainnet-beta",
       toChain: "solana-mainnet-beta",
       toToken: "PreweJYECqtQwBtpxHL171nL2K6umo692gTm7Q3rpgF",
-      tip: "OpenAI($OPENAI PreStocks): 솔라나 USDC → $OPENAI 경로가 채워졌어요. Phantom 지갑 연결 후 바로 스왑할 수 있어요."
+      route: "추천 루트: Solana USDC → $OPENAI (Solana) · Phantom 지갑 서명",
+      tip: "인사이트: ChatGPT 개발사 OpenAI 비상장 기업가치를 추종하는 PreStocks 기반 솔라나 토큰이에요. DYOR 체크: Pre-IPO 가격 추종 구조(실제 의결권 유무)와 장외 밸류에이션 대비 괴리율을 꼭 확인하세요.",
+      researchUrl: "https://prestocks.com/",
+      researchLabel: "PreStocks 안내"
     },
     spcxc: {
       fromChain: "8453",
       toChain: "8453",
       toToken: "0xb2000000000000000000007b9fcbd005511acbd5",
-      tip: "SpaceX($SPCXc): Base 체인 USDC로 바로 스왑할 수 있는 토큰화 주식이에요. OKX·MetaMask에서 바로 서명해 보세요."
+      route: "추천 루트: Base USDC → $SPCXc (Base) · 낮은 가스비 · EVM 직결",
+      tip: "인사이트: 우주·스타링크 기업 SpaceX 비상장 가치를 추종하는 Base 체인 토큰화 주식이에요. DYOR 체크: 직접 지분과 다른 가격 노출 구조인지, 컨트랙트 유동성 규모가 충분한지 확인하세요.",
+      researchUrl: "https://basescan.org/token/0xb2000000000000000000007b9fcbd005511acbd5",
+      researchLabel: "토큰 상세"
+    },
+    vvv: {
+      fromChain: "8453",
+      toChain: "8453",
+      toToken: "0xacfe6019ed1a7dc6f7b508c02d1b04ec88cc21bf",
+      route: "추천 루트: Base USDC → $VVV (Base) · 트렌딩 탈중앙 AI 인프라",
+      tip: "인사이트: 프라이버시 중심 무검열 추론 API 네트워크 Venice AI의 유틸리티·스테이킹 토큰이에요. DYOR 체크: 스테이킹 인플레이션율과 Base 풀 유동성·일일 거래량을 확인하세요.",
+      researchUrl: "https://www.coingecko.com/en/coins/venice-token",
+      researchLabel: "CoinGecko 리서치"
+    },
+    pengu: {
+      fromChain: "solana-mainnet-beta",
+      toChain: "solana-mainnet-beta",
+      toToken: "2zMMhcVQEXDtdE6vsFS7S7D5oUodfJHE8vd1gnBouauv",
+      route: "추천 루트: Solana USDC → $PENGU (Solana) · 글로벌 IP 커뮤니티 코인",
+      tip: "인사이트: Pudgy Penguins NFT·실물 리테일 IP 생태계의 공식 솔라나 커뮤니티 토큰이에요. DYOR 체크: 밈·IP 섹터 특성상 높은 변동성과 토큰 분배·락업 일정을 확인하세요.",
+      researchUrl: "https://www.coingecko.com/en/coins/pudgy-penguins",
+      researchLabel: "CoinGecko 리서치"
     },
     virtual: {
       fromChain: "8453",
       toChain: "8453",
       toToken: "0x0b3e328455c4059eeb9e3f84b5543f74e24e7e1b",
-      tip: "$VIRTUAL: Base 생태계 대표 AI 에이전트 토큰이에요. Base USDC에서 바로 스왑할 수 있어요."
+      route: "추천 루트: Base USDC → $VIRTUAL (Base) · Base 대표 AI 에이전트 생태계",
+      tip: "인사이트: 온체인 AI 에이전트 발행·라우팅의 기축 유동성 페어로 쓰이는 Virtuals Protocol 토큰이에요. DYOR 체크: 에이전트 런치패드 활성도와 공식 문서·토크노믹스를 확인하세요.",
+      researchUrl: "https://www.coingecko.com/en/coins/virtual-protocol",
+      researchLabel: "CoinGecko 리서치"
     },
     zora: {
       fromChain: "8453",
       toChain: "8453",
       toToken: "0x1111111111166b7fe7bd91427724b487980afc69",
-      tip: "$ZORA: Base 크리에이터 네트워크 토큰이에요. 상단 $5·$20·$100 버튼으로 수량을 빠르게 바꿀 수 있어요."
+      route: "추천 루트: Base USDC → $ZORA (Base) · 온체인 미디어·크리에이터 네트워크",
+      tip: "인사이트: 게시물 자체가 거래 가능한 온체인 미디어 프로토콜 Zora의 생태계 토큰이에요. DYOR 체크: 유통 물량 언락 일정과 프로토콜 수수료 지표를 확인하세요.",
+      researchUrl: "https://www.coingecko.com/en/coins/zora",
+      researchLabel: "CoinGecko 리서치"
     }
   };
 
-  var DEFAULT_ASSET_TIP = "팁: 안트로픽($ANT)·엔비디아·테슬라·OpenAI는 솔라나 USDC + Phantom 앱에서 열기로 서명하면 가장 빨라요. 다른 체인 USDC는 먼저 솔라나 USDC로 스왑해 주세요.";
+  var DEFAULT_ASSET_TIP = "인사이트 & DYOR: 종목을 선택하면 최적 USDC 출발 체인 추천 루트와 발행·담보 구조 인사이트, 컨트랙트·유동성 검증 링크가 표시돼요.";
+  var CANONICAL_SKIP_DYOR = {
+    "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee": true,
+    "0x7ceb23fd6bc0add59e62ac25578270cff1b9f619": true,
+    "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": true,
+    "0xaf88d065e77c8cc2239327c5edb3a432268e5831": true,
+    "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913": true,
+    "0x0b2c639c533813f4aa9d7837caf62653d097ff85": true,
+    "0x3c499c542cef5e3811e1192ce70d8cc03d5c3359": true,
+    "epjfwdd5aufqssqem2qn1xzybapc8g4weggkzwytdt1v": true
+  };
+
+  function explorerInfo(chainId, address) {
+    var cid = String(chainId || "");
+    var addr = String(address || "");
+    if (!addr || CANONICAL_SKIP_DYOR[addr.toLowerCase()]) return null;
+    if (cid === "solana-mainnet-beta") {
+      return {
+        explorer: "https://solscan.io/token/" + encodeURIComponent(addr),
+        explorerLabel: "Solscan 컨트랙트",
+        chart: "https://dexscreener.com/solana/" + encodeURIComponent(addr)
+      };
+    }
+    var evmMap = {
+      "8453": ["https://basescan.org/token/", "Basescan 컨트랙트", "base"],
+      "42161": ["https://arbiscan.io/token/", "Arbiscan 컨트랙트", "arbitrum"],
+      "1": ["https://etherscan.io/token/", "Etherscan 컨트랙트", "ethereum"],
+      "10": ["https://optimistic.etherscan.io/token/", "OP Explorer", "optimism"],
+      "137": ["https://polygonscan.com/token/", "Polygonscan", "polygon"]
+    };
+    if (Object.prototype.hasOwnProperty.call(evmMap, cid) && /^0x[0-9a-fA-F]{40}$/.test(addr)) {
+      var row = evmMap[cid];
+      return {
+        explorer: row[0] + addr,
+        explorerLabel: row[1],
+        chart: "https://dexscreener.com/" + row[2] + "/" + addr
+      };
+    }
+    return null;
+  }
+
+  function chainLabel(chainId) {
+    var map = {
+      "8453": "Base",
+      "42161": "Arbitrum",
+      "1": "Ethereum",
+      "10": "Optimism",
+      "137": "Polygon",
+      "solana-mainnet-beta": "Solana"
+    };
+    return map[String(chainId || "")] || String(chainId || "");
+  }
 
   function syncAssetPresets() {
     var bar = document.getElementById("asset-presets");
     var tipEl = document.getElementById("asset-tip");
+    var routeEl = document.getElementById("asset-route");
+    var linksWrap = document.getElementById("asset-dyor-links");
+    var expLink = document.getElementById("dyor-explorer");
+    var chartLink = document.getElementById("dyor-chart");
+    var resLink = document.getElementById("dyor-research");
+    var noteEl = document.getElementById("asset-dyor-note");
     if (!bar) return;
     var boot = window.__coineasyBoot;
-    var toAsset = boot && boot.config && boot.config.initialAssets && boot.config.initialAssets.to
-      ? boot.config.initialAssets.to
-      : null;
+    var init = boot && boot.config && boot.config.initialAssets ? boot.config.initialAssets : null;
+    var fromAsset = init && init.from ? init.from : null;
+    var toAsset = init && init.to ? init.to : null;
     var toAddr = toAsset && toAsset.address ? String(toAsset.address) : "";
+    var toChain = toAsset && toAsset.chainId ? String(toAsset.chainId) : "";
     var activeKey = "";
     for (var k in ASSET_PRESETS) {
       if (Object.prototype.hasOwnProperty.call(ASSET_PRESETS, k)) {
@@ -242,11 +348,61 @@
         btn.setAttribute("aria-pressed", key && key === activeKey ? "true" : "false");
       }
     }
-    if (tipEl) {
-      tipEl.textContent = activeKey && ASSET_PRESETS[activeKey]
-        ? ASSET_PRESETS[activeKey].tip
-        : DEFAULT_ASSET_TIP;
+    var preset = activeKey && ASSET_PRESETS[activeKey] ? ASSET_PRESETS[activeKey] : null;
+    var dyor = explorerInfo(toChain, toAddr);
+    if (routeEl) {
+      if (preset && preset.route) {
+        routeEl.textContent = preset.route;
+        routeEl.hidden = false;
+      } else if (dyor && fromAsset) {
+        routeEl.textContent = "추천 루트: " + chainLabel(fromAsset.chainId) + " USDC → " + chainLabel(toChain) + " 토큰 (" + toAddr.slice(0, 6) + "…" + toAddr.slice(-4) + ")";
+        routeEl.hidden = false;
+      } else {
+        routeEl.hidden = true;
+      }
     }
+    if (tipEl) {
+      if (preset) {
+        tipEl.textContent = preset.tip;
+      } else if (dyor) {
+        tipEl.textContent = "인사이트 & DYOR: 스왑 전 아래 익스플로러와 차트에서 정확한 컨트랙트 주소·온체인 유동성·슬리피지를 먼저 확인해 주세요.";
+      } else {
+        tipEl.textContent = DEFAULT_ASSET_TIP;
+      }
+    }
+    var anyLink = false;
+    if (expLink) {
+      if (dyor && dyor.explorer) {
+        expLink.href = dyor.explorer;
+        expLink.textContent = dyor.explorerLabel;
+        expLink.hidden = false;
+        anyLink = true;
+      } else {
+        expLink.hidden = true;
+      }
+    }
+    if (chartLink) {
+      if (dyor && dyor.chart) {
+        chartLink.href = dyor.chart;
+        chartLink.textContent = "차트 · 유동성";
+        chartLink.hidden = false;
+        anyLink = true;
+      } else {
+        chartLink.hidden = true;
+      }
+    }
+    if (resLink) {
+      if (preset && preset.researchUrl) {
+        resLink.href = preset.researchUrl;
+        resLink.textContent = preset.researchLabel || "공식 · 리서치";
+        resLink.hidden = false;
+        anyLink = true;
+      } else {
+        resLink.hidden = true;
+      }
+    }
+    if (linksWrap) linksWrap.hidden = !anyLink;
+    if (noteEl) noteEl.hidden = !anyLink;
   }
 
   function applyAssetPreset(key) {

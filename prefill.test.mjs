@@ -1084,6 +1084,18 @@ test("tokenized stock and hot coin quick chips highlight active asset and naviga
   bar.appendChild(nvdaBtn);
   const tipEl = env.document.createElement("p");
   tipEl.id = "asset-tip";
+  const routeEl = env.document.createElement("p");
+  routeEl.id = "asset-route";
+  routeEl.hidden = true;
+  const linksWrap = env.document.createElement("div");
+  linksWrap.id = "asset-dyor-links";
+  linksWrap.hidden = true;
+  const expLink = env.document.createElement("a");
+  expLink.id = "dyor-explorer";
+  const chartLink = env.document.createElement("a");
+  chartLink.id = "dyor-chart";
+  const resLink = env.document.createElement("a");
+  resLink.id = "dyor-research";
 
   env.window.__coineasyBoot = {
     config: {
@@ -1098,7 +1110,13 @@ test("tokenized stock and hot coin quick chips highlight active asset and naviga
   env.listeners.DOMContentLoaded();
   assert.equal(antBtn.getAttribute("aria-pressed"), "true");
   assert.equal(nvdaBtn.getAttribute("aria-pressed"), "false");
-  assert.match(tipEl.textContent, /안트로픽/);
+  assert.equal(routeEl.hidden, false);
+  assert.match(routeEl.textContent, /추천 루트: Solana USDC → \$ANT/);
+  assert.match(tipEl.textContent, /Anthropic/);
+  assert.equal(linksWrap.hidden, false);
+  assert.equal(expLink.href, "https://solscan.io/token/ANTBTZQ1EUuTxUs3tfeampxdqTWPHmwyJmcWj4xoAyNe");
+  assert.equal(chartLink.href, "https://dexscreener.com/solana/ANTBTZQ1EUuTxUs3tfeampxdqTWPHmwyJmcWj4xoAyNe");
+  assert.equal(resLink.href, "https://www.sunrise.xyz/");
 
   env.listeners.click({
     preventDefault() {},

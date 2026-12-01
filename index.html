@@ -24,21 +24,31 @@
 
   <p class="wallet-browser-hint" id="wallet-browser-hint" hidden>지갑 브라우저 안입니다 — 위젯에서 지갑 연결을 눌러 바로 서명하세요.</p>
 
-  <section class="asset-spotlight" id="asset-spotlight" aria-label="주목받는 토큰화 주식 · 핫 코인">
+  <section class="asset-spotlight" id="asset-spotlight" aria-label="추천 스왑 루트 · 인사이트 · DYOR">
     <div class="asset-spotlight-head">
-      <span class="asset-spotlight-title">인기 토큰화 주식 · 핫 코인</span>
-      <span class="asset-spotlight-sub">누르면 경로와 예시 수량이 바로 채워져요</span>
+      <span class="asset-spotlight-title">추천 루트 · 토큰화 주식 &amp; 트렌드 코인</span>
+      <span class="asset-spotlight-sub">탭하면 최적 루트 + 인사이트 · DYOR 링크가 열려요</span>
     </div>
     <div class="asset-chips" id="asset-presets">
       <button type="button" class="pill pill-asset" data-asset-preset="ant">안트로픽 $ANT</button>
       <button type="button" class="pill pill-asset" data-asset-preset="nvdax">엔비디아 $NVDAx</button>
       <button type="button" class="pill pill-asset" data-asset-preset="tslax">테슬라 $TSLAx</button>
+      <button type="button" class="pill pill-asset" data-asset-preset="spyx">S&amp;P500 $SPYX</button>
       <button type="button" class="pill pill-asset" data-asset-preset="openai">OpenAI</button>
       <button type="button" class="pill pill-asset" data-asset-preset="spcxc">SpaceX</button>
+      <button type="button" class="pill pill-asset" data-asset-preset="vvv">Venice $VVV</button>
+      <button type="button" class="pill pill-asset" data-asset-preset="pengu">$PENGU</button>
       <button type="button" class="pill pill-asset" data-asset-preset="virtual">$VIRTUAL</button>
       <button type="button" class="pill pill-asset" data-asset-preset="zora">$ZORA</button>
     </div>
-    <p class="asset-tip" id="asset-tip">팁: 안트로픽($ANT)·엔비디아·테슬라·OpenAI는 솔라나 USDC + Phantom 앱에서 열기로 서명하면 가장 빨라요. 다른 체인 USDC는 먼저 솔라나 USDC로 스왑해 주세요.</p>
+    <p class="asset-route" id="asset-route" hidden></p>
+    <p class="asset-tip" id="asset-tip">인사이트 &amp; DYOR: 종목을 선택하면 최적 USDC 출발 체인 추천 루트와 발행·담보 구조 인사이트, 컨트랙트·유동성 검증 링크가 표시돼요.</p>
+    <div class="asset-dyor-links" id="asset-dyor-links" hidden>
+      <a class="dyor-link" id="dyor-explorer" href="#" target="_blank" rel="noopener noreferrer" data-external hidden>컨트랙트 확인</a>
+      <a class="dyor-link" id="dyor-chart" href="#" target="_blank" rel="noopener noreferrer" data-external hidden>차트 · 유동성</a>
+      <a class="dyor-link" id="dyor-research" href="#" target="_blank" rel="noopener noreferrer" data-external hidden>공식 · 리서치</a>
+    </div>
+    <p class="dyor-note" id="asset-dyor-note" hidden>본 안내는 정보 제공용이며 투자 권유가 아니에요. 서명 전 위 레퍼런스에서 컨트랙트 주소·발행 구조·유동성을 직접 확인(DYOR)해 주세요.</p>
   </section>
 
   <div class="amount-presets" id="amount-presets" role="group" aria-label="스왑 수량 빠른 선택" hidden>
