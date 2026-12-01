@@ -1233,3 +1233,107 @@ test("OptionsCtrl URI hook pops fixed WalletConnect overlay and wallet connectio
   assert.equal(connectedBanner.hidden, false);
   assert.match(connectedBanner.textContent, /0x8335…2913/);
 });
+
+test("news edge function sets Netlify-Vary query=asset|q consistently on every response", async () => {
+  const mod = await import("./netlify/edge-functions/news.js");
+  const handler = mod.default;
+  const optResp = await handler(new Request("https://squidkorea.netlify.app/api/news", { method: "OPTIONS" }));
+  assert.equal(optResp.status, 204);
+  assert.equal(optResp.headers.get("netlify-vary"), "query=asset|q");
+
+  const emptyResp = await handler(new Request("https://squidkorea.netlify.app/api/news"));
+  assert.equal(emptyResp.status, 200);
+  assert.equal(emptyResp.headers.get("netlify-vary"), "query=asset|q");
+
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({
+    ok: true,
+    text: async () =>
+      '<?xml version="1.0"?><rss><channel><item><title>VVV News - CoinDesk</title><link>https://news.google.com/rss/articles/CBMiVVV1</link><source>CoinDesk</source><pubDate>Mon, 30 Nov 2026 09:00:00 GMT</pubDate></item></channel></rss>',
+  });
+  try {
+    const vvvResp = await handler(new Request("https://squidkorea.netlify.app/api/news?asset=vvv"));
+    assert.equal(vvvResp.status, 200);
+    assert.equal(vvvResp.headers.get("netlify-vary"), "query=asset|q");
+    const vvvBody = await vvvResp.json();
+    assert.equal(vvvBody.items[0].title, "VVV News");
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test("clicking WalletConnect in Squid list or #btn-open-wc opens direct wallet sheet without dead relayer spinner", () => {
+  const wcTitle = { textContent: "WalletConnect", parentElement: null };
+  const wcRow = {
+    textContent: "WalletConnect",
+    style: { display: "" },
+    attrs: {},
+    titleEl: wcTitle,
+    querySelector: (sel) => (sel === ".tw-text-grey-300" ? wcTitle : null),
+    setAttribute(k, v) { this.attrs[k] = v; },
+    parentElement: null,
+  };
+  wcTitle.parentElement = wcRow;
+
+  const env = loadPage({ platform: "unknown", mobileWidth: true, walletRows: [wcRow], withObserver: true });
+  const ev = {
+    prevented: false,
+    stopped: false,
+    preventDefault() { this.prevented = true; },
+    stopPropagation() { this.stopped = true; },
+    target: wcTitle,
+  };
+  env.listeners["click.capture"](ev);
+  assert.equal(ev.prevented, true);
+  assert.equal(ev.stopped, true);
+  const panel = env.document.getElementById("coineasy-wc");
+  assert.ok(panel);
+  assert.equal(panel.hidden, false);
+  assert.match(env.document.getElementById("coineasy-wc-uri").value, /autoconnect=1/);
+
+  // Close works even when wcCurrentUri is empty
+  env.listeners.click({
+    preventDefault() {},
+    target: {
+      closest: (sel) =>
+        sel.includes("data-wc-close")
+          ? { hasAttribute: (k) => k === "data-wc-close", getAttribute: () => "" }
+          : null,
+    },
+  });
+  assert.equal(panel.hidden, true);
+
+  // Reopen via #btn-open-wc ([data-open-wc-sheet])
+  env.listeners.click({
+    preventDefault() {},
+    target: {
+      closest: (sel) =>
+        sel === "[data-open-wc-sheet]"
+          ? { id: "btn-open-wc", hasAttribute: (k) => k === "data-open-wc-sheet" }
+          : null,
+    },
+  });
+  assert.equal(panel.hidden, false);
+});
+
+test("empty Solana Select your wallet list injects Phantom, OKX, and Solflare direct connect fallback", () => {
+  const env = loadPage({ platform: "ios", forbidOpen: true, walletRows: [] });
+  const parent = env.document.createElement("div");
+  env.walletList.parentElement = parent;
+
+  // Trigger observer / scanWalletList by loading page.js with empty walletList attached to parent
+  let tick = null;
+  env.window.MutationObserver = class {
+    constructor(fn) { tick = fn; }
+    observe() { this.fn = tick; tick(); }
+  };
+  new Function("window", "document", readFileSync(new URL("./page.js", import.meta.url), "utf8"))(
+    env.window,
+    env.document
+  );
+  assert.equal(parent.children.length, 1);
+  assert.equal(parent.children[0].hidden, false);
+  assert.match(parent.children[0].innerHTML, /Phantom 앱에서 바로 연결/);
+  assert.match(parent.children[0].innerHTML, /OKX 지갑 앱에서 연결/);
+  assert.match(parent.children[0].innerHTML, /Solflare 앱에서 연결/);
+});

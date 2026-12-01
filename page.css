@@ -56,7 +56,9 @@ a { color: inherit; }
   background: #111111;
   box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.82), 0 16px 48px rgba(0, 0, 0, 0.92), inset 0 0 0 1px var(--squid-lavender);
 }
-.card-wc[hidden], .card-desktop-tg[hidden] { display: none !important; }
+.card-wc[hidden], .card-desktop-tg[hidden], .card-wc [hidden], .coineasy-empty-wallets[hidden] { display: none !important; }
+.coineasy-empty-wallets { margin-top: 8px; padding: 14px; border-radius: 18px; background: #141414; box-shadow: inset 0 0 0 1px #2C2C2C; }
+.coineasy-empty-note { color: var(--squid-grey); font-size: 12.5px; line-height: 1.45; margin-bottom: 10px; word-break: keep-all; }
 .wc-qr { width: 190px; max-width: 62%; margin: 12px auto 0; background: #fff; border-radius: 12px; padding: 8px; }
 .wc-qr svg { width: 100%; height: auto; display: block; }
 .wc-uri { display: block; width: 100%; margin-top: 10px; background: #000; color: var(--squid-grey); border: 0; box-shadow: inset 0 0 0 1px var(--squid-line); border-radius: 12px; padding: 10px 12px; font: 12px/1.3 var(--font); word-break: break-all; }
