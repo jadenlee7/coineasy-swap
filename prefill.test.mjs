@@ -1359,10 +1359,21 @@ test("anonymous funnel edge function stores immutable zero-PII keys and aggregat
     nowFn: () => fixedNow,
   });
 
+  // Unallowed origin rejected with 403
+  const crossOriginResp = await handler(
+    new Request("https://squidkorea.netlify.app/api/funnel", {
+      method: "POST",
+      headers: { origin: "https://evil.example.com" },
+      body: JSON.stringify({ stage: "open" }),
+    })
+  );
+  assert.equal(crossOriginResp.status, 403);
+
   // Invalid stage rejected
   const badResp = await handler(
     new Request("https://squidkorea.netlify.app/api/funnel", {
       method: "POST",
+      headers: { origin: "https://squidkorea.netlify.app" },
       body: JSON.stringify({ stage: "arbitrary_sql" }),
     })
   );
@@ -1394,6 +1405,7 @@ test("anonymous funnel edge function stores immutable zero-PII keys and aggregat
     const res = await handler(
       new Request("https://squidkorea.netlify.app/api/funnel", {
         method: "POST",
+        headers: { origin: "https://squidkorea.netlify.app" },
         body: JSON.stringify(ev),
       })
     );
@@ -1472,13 +1484,19 @@ test("page.js fires deduped anonymous funnel beacons (open -> wallet_tap -> wall
   assert.equal(beacons[1].body.wallet, "phantom");
   assert.equal(beacons[1].body.asset, "ant");
 
+  // Repeated WalletConnect URI hooks only emit wc_sheet once per session
+  env.window.__coineasyOnWcUri("wc:test-session-1@2?relay-protocol=irn&symKey=abc");
+  env.window.__coineasyOnWcUri("wc:test-session-1@2?relay-protocol=irn&symKey=abc");
+  assert.equal(beacons.length, 3);
+  assert.equal(beacons[2].body.stage, "wc_sheet");
+
   // Connect wallet -> wallet_connected once, never leaking address
   const secretWallet = "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU";
   env.window.__coineasyOnWalletConnected({ address: secretWallet, solana: true });
   env.window.__coineasyOnWalletConnected({ address: secretWallet, solana: true });
-  assert.equal(beacons.length, 3);
-  assert.equal(beacons[2].body.stage, "wallet_connected");
-  assert.equal(beacons[2].body.wallet, "phantom");
-  assert.equal(beacons[2].body.chain, "solana");
+  assert.equal(beacons.length, 4);
+  assert.equal(beacons[3].body.stage, "wallet_connected");
+  assert.equal(beacons[3].body.wallet, "phantom");
+  assert.equal(beacons[3].body.chain, "solana");
   assert.equal(JSON.stringify(beacons).includes(secretWallet), false);
 });
