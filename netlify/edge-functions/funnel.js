@@ -1,6 +1,10 @@
 import { getStore } from "@netlify/blobs";
 
 const STORE_NAME = "coineasy-swap-funnel";
+const ALLOWED_POST_HOSTS = new Set([
+  "squidkorea.netlify.app",
+  "jadenlee7.github.io",
+]);
 const ALLOWED_STAGES = new Set([
   "open",
   "asset_select",
@@ -15,13 +19,42 @@ const ALLOWED_SURFACES = new Set([
   "desktop_web",
 ]);
 
-const CORS_HEADERS = {
-  "content-type": "application/json; charset=utf-8",
-  "access-control-allow-origin": "*",
-  "access-control-allow-methods": "GET, POST, OPTIONS",
-  "access-control-allow-headers": "content-type",
-  "cache-control": "no-store",
-};
+function allowedOriginHeader(request) {
+  const origin = String(request.headers.get("origin") || "").trim();
+  if (!origin) return "https://squidkorea.netlify.app";
+  try {
+    const parsed = new URL(origin);
+    if (parsed.protocol === "https:" && ALLOWED_POST_HOSTS.has(parsed.hostname.toLowerCase())) {
+      return `${parsed.protocol}//${parsed.host}`;
+    }
+  } catch {}
+  return "https://squidkorea.netlify.app";
+}
+
+function isAllowedPostOrigin(request) {
+  const origin = String(request.headers.get("origin") || "").trim();
+  const referer = String(request.headers.get("referer") || "").trim();
+  for (const raw of [origin, referer]) {
+    if (!raw) continue;
+    try {
+      const parsed = new URL(raw);
+      if (parsed.protocol === "https:" && ALLOWED_POST_HOSTS.has(parsed.hostname.toLowerCase())) {
+        return true;
+      }
+    } catch {}
+  }
+  return false;
+}
+
+function baseHeaders(request) {
+  return {
+    "content-type": "application/json; charset=utf-8",
+    "access-control-allow-origin": allowedOriginHeader(request),
+    "access-control-allow-methods": "GET, POST, OPTIONS",
+    "access-control-allow-headers": "content-type",
+    vary: "Origin",
+  };
+}
 
 function sanitizeTag(raw, fallback = "none") {
   const s = String(raw || "").trim().toLowerCase();
@@ -43,7 +76,7 @@ function utcDayString(dateObj) {
 }
 
 function recentUtcDays(days, now = new Date()) {
-  const count = Math.max(1, Math.min(14, Number(days) || 7));
+  const count = Math.max(1, Math.min(7, Number(days) || 7));
   const out = [];
   for (let i = 0; i < count; i++) {
     const d = new Date(now.getTime() - i * 86400 * 1000);
@@ -89,13 +122,15 @@ async function listDayKeys(store, day) {
       pages += 1;
       for (const blob of page?.blobs || []) {
         if (blob?.key) keys.push(blob.key);
+        if (keys.length >= 1000) break;
       }
-      if (pages >= 5 || keys.length >= 5000) break;
+      if (pages >= 2 || keys.length >= 1000) break;
     }
     return keys;
   }
   for (const blob of res?.blobs || []) {
     if (blob?.key) keys.push(blob.key);
+    if (keys.length >= 1000) break;
   }
   return keys;
 }
@@ -123,24 +158,35 @@ export function createFunnelHandler({ openStore, nowFn } = {}) {
   const getNow = nowFn || (() => new Date());
 
   return async (request) => {
+    const headers = baseHeaders(request);
+
     if (request.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: CORS_HEADERS });
+      return new Response(null, {
+        status: 204,
+        headers: { ...headers, "cache-control": "public, max-age=300" },
+      });
     }
 
     if (request.method === "POST") {
+      if (!isAllowedPostOrigin(request)) {
+        return new Response(JSON.stringify({ ok: false, error: "forbidden_origin" }), {
+          status: 403,
+          headers: { ...headers, "cache-control": "no-store" },
+        });
+      }
       let rawText = "";
       try {
         rawText = await request.text();
       } catch {
         return new Response(JSON.stringify({ ok: false, error: "bad_body" }), {
           status: 400,
-          headers: CORS_HEADERS,
+          headers: { ...headers, "cache-control": "no-store" },
         });
       }
-      if (!rawText || rawText.length > 1024) {
+      if (!rawText || rawText.length > 512) {
         return new Response(JSON.stringify({ ok: false, error: "invalid_size" }), {
           status: 400,
-          headers: CORS_HEADERS,
+          headers: { ...headers, "cache-control": "no-store" },
         });
       }
       let body;
@@ -149,14 +195,14 @@ export function createFunnelHandler({ openStore, nowFn } = {}) {
       } catch {
         return new Response(JSON.stringify({ ok: false, error: "invalid_json" }), {
           status: 400,
-          headers: CORS_HEADERS,
+          headers: { ...headers, "cache-control": "no-store" },
         });
       }
       const stage = String(body?.stage || "").trim().toLowerCase();
       if (!ALLOWED_STAGES.has(stage)) {
         return new Response(JSON.stringify({ ok: false, error: "invalid_stage" }), {
           status: 400,
-          headers: CORS_HEADERS,
+          headers: { ...headers, "cache-control": "no-store" },
         });
       }
       const rawSurface = String(body?.surface || "").trim().toLowerCase();
@@ -185,7 +231,7 @@ export function createFunnelHandler({ openStore, nowFn } = {}) {
       }
       return new Response(JSON.stringify({ ok: true, stored }), {
         status: 202,
-        headers: CORS_HEADERS,
+        headers: { ...headers, "cache-control": "no-store" },
       });
     }
 
@@ -193,7 +239,7 @@ export function createFunnelHandler({ openStore, nowFn } = {}) {
       const url = new URL(request.url);
       const daysReq = Math.max(
         1,
-        Math.min(14, Number(url.searchParams.get("days") || "7") || 7)
+        Math.min(7, Number(url.searchParams.get("days") || "7") || 7)
       );
       const days = recentUtcDays(daysReq, getNow());
       const totals = emptyStageCounts();
@@ -257,13 +303,18 @@ export function createFunnelHandler({ openStore, nowFn } = {}) {
       };
       return new Response(JSON.stringify(payload), {
         status: 200,
-        headers: CORS_HEADERS,
+        headers: {
+          ...headers,
+          "cache-control": "public, max-age=60",
+          "netlify-cdn-cache-control": "public, max-age=60, stale-while-revalidate=300",
+          "netlify-vary": "query=days",
+        },
       });
     }
 
     return new Response(JSON.stringify({ ok: false, error: "method_not_allowed" }), {
       status: 405,
-      headers: CORS_HEADERS,
+      headers: { ...headers, "cache-control": "no-store" },
     });
   };
 }

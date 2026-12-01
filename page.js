@@ -909,8 +909,11 @@
     wcCurrentUri = "";
     var panel = ensureWcPanel();
     if (!panel) return;
+    var wasHidden = !!panel.hidden;
     panel.hidden = false;
-    trackFunnel("wc_sheet", { wallet: "direct_sheet" });
+    if (wasHidden) {
+      trackFunnel("wc_sheet", { wallet: "direct_sheet" }, true);
+    }
     var sol = isSolanaSwap();
     var titleEl = document.getElementById("coineasy-wc-title");
     var descEl = document.getElementById("coineasy-wc-desc");
@@ -946,8 +949,11 @@
     wcCurrentUri = wcUri;
     var panel = ensureWcPanel();
     if (!panel) return;
+    var wasHidden = !!panel.hidden;
     panel.hidden = false;
-    trackFunnel("wc_sheet", { wallet: "wc_qr" });
+    if (wasHidden) {
+      trackFunnel("wc_sheet", { wallet: "wc_qr" }, true);
+    }
     var titleEl = document.getElementById("coineasy-wc-title");
     var solTip = document.getElementById("coineasy-wc-sol-tip");
     var directEvm = document.getElementById("coineasy-wc-direct-evm");
