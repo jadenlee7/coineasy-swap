@@ -11,9 +11,11 @@
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { SquidWidget } from "@0xsquid/widget";
-import { useTransactionStore } from "@0xsquid/react-hooks";
+import { useTransactionStore, useWalletStore } from "@0xsquid/react-hooks";
+import { ModalCtrl, OptionsCtrl } from "@walletconnect/modal-core";
 
 var BOOT_KEY = "coineasy-squid-boot";
+var STORE_KEY = "squid.wallet.store";
 
 function parseBoot(value) {
   try {
@@ -44,18 +46,154 @@ function setAmount(value) {
 
 window.__coineasySetAmount = setAmount;
 
-function mount(root, config, amount) {
-  if (amount) {
-    setAmount(amount);
-  }
-  createRoot(root).render(createElement(SquidWidget, { config: config }));
+function inTelegramWebApp() {
+  var tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+  return !!(tg && tg.platform && tg.platform !== "unknown");
 }
 
-var boot = readBoot();
-var root = document.getElementById("squid-root");
-if (root && boot) {
-  mount(root, boot.config, boot.amount || "");
-  document.documentElement.setAttribute("data-squid-mounted", "1");
-} else if (root) {
-  root.textContent = "스왑 화면을 불러오지 못했어요. 앱을 닫고 다시 열어 주세요.";
+function detectInjectedConnectorIds() {
+  var evm = "";
+  var solana = "";
+  if (window.okxwallet) {
+    evm = "okx";
+    if (window.okxwallet.solana) solana = "okx";
+  }
+  if (!solana && ((window.phantom && window.phantom.solana) || (window.solana && window.solana.isPhantom))) {
+    solana = "phantom";
+  }
+  if (!solana && window.backpack) {
+    solana = "backpack";
+  }
+  if (!evm && window.ethereum) {
+    if (window.ethereum.isTrust || window.ethereum.isTrustWallet) evm = "trustwallet";
+    else if (window.ethereum.isBitKeep || window.ethereum.isBitget) evm = "bitget";
+    else if (window.ethereum.isCoinbaseWallet) evm = "coinbase";
+    else if (window.ethereum.isRabby) evm = "rabby";
+    else if (window.ethereum.isMetaMask) evm = "metamask";
+    else evm = "injected";
+  }
+  return { evm: evm, solana: solana };
 }
+
+function seedRecentWalletStore(ids) {
+  if (!ids.evm && !ids.solana) return;
+  try {
+    var raw = localStorage.getItem(STORE_KEY);
+    var parsed = raw ? JSON.parse(raw) : null;
+    var recent = (parsed && parsed.state && parsed.state.recentConnectorIds) || {};
+    var changed = false;
+    if (ids.evm && !recent.evm) {
+      recent.evm = ids.evm;
+      changed = true;
+    }
+    if (ids.solana && !recent.solana) {
+      recent.solana = ids.solana;
+      changed = true;
+    }
+    if (changed) {
+      localStorage.setItem(STORE_KEY, JSON.stringify({ state: { recentConnectorIds: recent }, version: 0 }));
+      useWalletStore.setState({ recentConnectorIds: recent });
+    }
+  } catch (err) {}
+}
+
+async function prepareWalletBrowserAutoConnect(config) {
+  if (inTelegramWebApp()) return;
+  var ids = detectInjectedConnectorIds();
+  if (!ids.evm && !ids.solana) return;
+
+  var init = (config && config.initialAssets) || {};
+  var fromChain = init.from && init.from.chainId ? String(init.from.chainId) : "";
+  var toChain = init.to && init.to.chainId ? String(init.to.chainId) : "";
+  var needsSolana = fromChain === "solana-mainnet-beta" || toChain === "solana-mainnet-beta";
+  var needsEvm = (fromChain && fromChain !== "solana-mainnet-beta") || (toChain && toChain !== "solana-mainnet-beta") || (!fromChain && !toChain);
+
+  // Only auto-prompt inside mobile / wallet in-app browsers so desktop Chrome doesn't pop unprompted modals unless ?autoconnect=1
+  var isMobileViewport = false;
+  try {
+    isMobileViewport = !!(window.matchMedia && window.matchMedia("(max-width: 768px)").matches);
+  } catch (e) {}
+  var wantsAuto = isMobileViewport || /[?&]autoconnect=1\b/.test(window.location.search || "");
+  if (!wantsAuto) return;
+
+  if (needsSolana && ids.solana) {
+    var solProvider = (window.okxwallet && window.okxwallet.solana) || (window.phantom && window.phantom.solana) || window.solana;
+    if (solProvider && typeof solProvider.connect === "function" && !solProvider.isConnected) {
+      try {
+        await Promise.race([
+          solProvider.connect(),
+          new Promise(function (resolve) { setTimeout(resolve, 6000); })
+        ]);
+      } catch (e) {}
+    }
+  }
+  if (needsEvm && ids.evm && window.ethereum && typeof window.ethereum.request === "function") {
+    try {
+      var accts = await window.ethereum.request({ method: "eth_accounts" });
+      if (!Array.isArray(accts) || accts.length === 0) {
+        await Promise.race([
+          window.ethereum.request({ method: "eth_requestAccounts" }),
+          new Promise(function (resolve) { setTimeout(resolve, 6000); })
+        ]);
+      }
+    } catch (e2) {}
+  }
+  seedRecentWalletStore(ids);
+}
+
+// Bridge WalletConnect URI immediately (even on mobile before QR tab is clicked)
+var lastEmittedUri = "";
+try {
+  if (OptionsCtrl && typeof OptionsCtrl.subscribe === "function") {
+    OptionsCtrl.subscribe(function (state) {
+      var uri = state && state.walletConnectUri ? String(state.walletConnectUri) : "";
+      if (uri && uri !== lastEmittedUri) {
+        lastEmittedUri = uri;
+        if (typeof window.__coineasyOnWcUri === "function") {
+          try { window.__coineasyOnWcUri(uri); } catch (e) {}
+        }
+      }
+    });
+  }
+} catch (err) {}
+
+// Bridge live connection state to page.js so overlays & onboarding banners update immediately
+try {
+  if (useWalletStore && typeof useWalletStore.subscribe === "function") {
+    useWalletStore.subscribe(function (state) {
+      var byType = (state && state.connectedWalletsByChainType) || {};
+      var evmAddr = byType.evm && byType.evm.address ? String(byType.evm.address) : "";
+      var solAddr = byType.solana && byType.solana.address ? String(byType.solana.address) : "";
+      var anyAddr = evmAddr || solAddr;
+      if (anyAddr) {
+        try { if (ModalCtrl && typeof ModalCtrl.close === "function") ModalCtrl.close(); } catch (e) {}
+      }
+      if (typeof window.__coineasyOnWalletConnected === "function") {
+        try {
+          window.__coineasyOnWalletConnected(anyAddr ? { evm: evmAddr, solana: solAddr, address: anyAddr } : null);
+        } catch (e2) {}
+      }
+    });
+  }
+} catch (err2) {}
+
+async function bootWidget() {
+  var boot = readBoot();
+  var root = document.getElementById("squid-root");
+  if (root && boot) {
+    if (!inTelegramWebApp() && (window.ethereum || window.solana || (window.phantom && window.phantom.solana) || window.okxwallet)) {
+      root.textContent = "지갑 자동 연결을 확인하고 있어요…";
+    }
+    await prepareWalletBrowserAutoConnect(boot.config);
+    root.textContent = "";
+    if (boot.amount) {
+      setAmount(boot.amount);
+    }
+    createRoot(root).render(createElement(SquidWidget, { config: boot.config }));
+    document.documentElement.setAttribute("data-squid-mounted", "1");
+  } else if (root) {
+    root.textContent = "스왑 화면을 불러오지 못했어요. 앱을 닫고 다시 열어 주세요.";
+  }
+}
+
+bootWidget();
