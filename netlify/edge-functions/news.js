@@ -16,6 +16,7 @@ const CORS_HEADERS = {
   "content-type": "application/json; charset=utf-8",
   "access-control-allow-origin": "*",
   "access-control-allow-methods": "GET, OPTIONS",
+  "netlify-vary": "query=asset|q",
 };
 
 function decodeXml(str) {

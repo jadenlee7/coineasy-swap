@@ -758,6 +758,12 @@
     }
   }
 
+  function swapUrlWithAutoConnect() {
+    var base = swapUrl();
+    if (/[?&]autoconnect=1\b/.test(base)) return base;
+    return base + (base.indexOf("?") === -1 ? "?" : "&") + "autoconnect=1";
+  }
+
   function ensureWcPanel() {
     if (wcPanel && wcPanel.isConnected !== false) return wcPanel;
     var existing = document.getElementById("coineasy-wc");
@@ -767,18 +773,27 @@
     section.className = "card card-wc";
     section.hidden = true;
     section.innerHTML = ""
-      + "<h2>텔레그램 WalletConnect 지갑 연결</h2>"
+      + '<h2 id="coineasy-wc-title">텔레그램 WalletConnect 지갑 연결</h2>'
       + '<p id="coineasy-wc-desc">아래 보유한 지갑 버튼을 누르면 지갑 앱이 열리고 연결 승인 창이 뜹니다. 승인한 뒤 텔레그램으로 돌아와 주세요. (PC는 아래 QR 스캔)</p>'
       + '<div class="wallet-links" id="coineasy-wc-sol-tip" hidden>'
       + '<button type="button" class="pill pill-primary" data-open="phantom" data-wallet-browser="1">Phantom 앱에서 바로 열기</button>'
       + '<button type="button" class="pill pill-white" data-open="okx" data-wallet-browser="1">OKX 지갑 앱에서 열기</button>'
+      + '<button type="button" class="pill pill-white" data-open="solflare" data-wallet-browser="1">Solflare 앱에서 열기</button>'
       + "</div>"
-      + '<div class="wallet-links">'
+      + '<div class="wallet-links" id="coineasy-wc-direct-evm" hidden>'
+      + '<button type="button" class="pill pill-primary" data-open="okx" data-wallet-browser="1">OKX 앱에서 바로 연결</button>'
+      + '<button type="button" class="pill pill-white" data-open="metamask" data-wallet-browser="1">MetaMask 앱에서 연결</button>'
+      + '<button type="button" class="pill pill-white" data-open="trust" data-wallet-browser="1">Trust 앱에서 연결</button>'
+      + '<button type="button" class="pill pill-white" data-open="coinbase" data-wallet-browser="1">Coinbase 앱에서 연결</button>'
+      + "</div>"
+      + '<div class="wallet-links" id="coineasy-wc-uri-actions">'
       + '<button type="button" class="pill pill-primary" data-wc="okx">OKX로 연결</button>'
       + '<button type="button" class="pill pill-white" data-wc="metamask">MetaMask로 연결</button>'
       + '<button type="button" class="pill pill-white" data-wc="trust">Trust로 연결</button>'
       + '<button type="button" class="pill pill-white" data-wc="rainbow">Rainbow로 연결</button>'
-      + '<button type="button" class="pill pill-ghost" data-wc-copy>URI 복사</button>'
+      + "</div>"
+      + '<div class="wallet-links">'
+      + '<button type="button" class="pill pill-ghost" id="coineasy-wc-copy-btn" data-wc-copy>URI 복사</button>'
       + '<button type="button" class="pill pill-ghost" data-wc-close>닫기</button>'
       + "</div>"
       + '<div class="wc-qr" id="coineasy-wc-qr" aria-hidden="false"></div>'
@@ -788,6 +803,37 @@
     else if (document.body) document.body.appendChild(section);
     wcPanel = section;
     return wcPanel;
+  }
+
+  function showDirectWalletPanel() {
+    wcCurrentUri = "";
+    var panel = ensureWcPanel();
+    if (!panel) return;
+    panel.hidden = false;
+    var sol = isSolanaSwap();
+    var titleEl = document.getElementById("coineasy-wc-title");
+    var descEl = document.getElementById("coineasy-wc-desc");
+    var solTip = document.getElementById("coineasy-wc-sol-tip");
+    var directEvm = document.getElementById("coineasy-wc-direct-evm");
+    var uriActions = document.getElementById("coineasy-wc-uri-actions");
+    var copyBtn = document.getElementById("coineasy-wc-copy-btn");
+    if (titleEl) {
+      titleEl.textContent = sol ? "솔라나 지갑 원탭 연결" : "지갑 앱 원탭 · QR 연결";
+    }
+    if (descEl) {
+      descEl.textContent = sol
+        ? "아래 보유한 지갑 버튼을 누르면 선택한 종목·수량이 그대로 채워진 채 지갑 앱에서 자동 연결됩니다. (PC는 스마트폰 카메라·지갑 앱으로 아래 QR 스캔)"
+        : "아래 보유한 지갑 버튼을 누르면 선택한 종목·수량이 그대로 채워진 채 지갑 앱에서 자동 연결됩니다. (PC는 스마트폰 지갑·카메라로 아래 QR 스캔)";
+    }
+    if (solTip) solTip.hidden = !sol;
+    if (directEvm) directEvm.hidden = sol;
+    if (uriActions) uriActions.hidden = true;
+    if (copyBtn) copyBtn.textContent = "스왑 링크 복사";
+    var directUrl = swapUrlWithAutoConnect();
+    var input = document.getElementById("coineasy-wc-uri");
+    if (input) input.value = directUrl;
+    renderWcQr(document.getElementById("coineasy-wc-qr"), directUrl);
+    try { panel.scrollIntoView({ block: "center" }); } catch (e) {}
   }
 
   function showWcPanel(uri, force) {
@@ -800,10 +846,18 @@
     var panel = ensureWcPanel();
     if (!panel) return;
     panel.hidden = false;
+    var titleEl = document.getElementById("coineasy-wc-title");
     var solTip = document.getElementById("coineasy-wc-sol-tip");
+    var directEvm = document.getElementById("coineasy-wc-direct-evm");
+    var uriActions = document.getElementById("coineasy-wc-uri-actions");
+    var copyBtn = document.getElementById("coineasy-wc-copy-btn");
     var descEl = document.getElementById("coineasy-wc-desc");
     var sol = isSolanaSwap();
+    if (titleEl) titleEl.textContent = "텔레그램 WalletConnect 지갑 연결";
     if (solTip) solTip.hidden = !sol;
+    if (directEvm) directEvm.hidden = true;
+    if (uriActions) uriActions.hidden = false;
+    if (copyBtn) copyBtn.textContent = "URI 복사";
     if (descEl) {
       descEl.textContent = sol
         ? "솔라나 토큰은 WalletConnect 대신 지갑 앱에서 열어야 연결됩니다. 위 Phantom 또는 OKX 앱에서 바로 열기를 눌러 주세요."
@@ -853,28 +907,38 @@
   };
 
   document.addEventListener("click", function (event) {
+    var openSheetTarget = event.target && event.target.closest ? event.target.closest("[data-open-wc-sheet]") : null;
+    if (openSheetTarget && openSheetTarget.hasAttribute && openSheetTarget.hasAttribute("data-open-wc-sheet")) {
+      event.preventDefault();
+      showDirectWalletPanel();
+      return;
+    }
     var wcTarget = event.target && event.target.closest ? event.target.closest("[data-wc],[data-wc-copy],[data-wc-close]") : null;
-    if (wcTarget && wcCurrentUri) {
+    if (wcTarget) {
       if (wcTarget.hasAttribute("data-wc-close")) {
         event.preventDefault();
         hideWcPanel();
         return;
       }
       if (wcTarget.hasAttribute("data-wc-copy")) {
+        var copyVal = wcCurrentUri || swapUrlWithAutoConnect();
+        var restoreLabel = wcCurrentUri ? "URI 복사" : "스왑 링크 복사";
         event.preventDefault();
-        copyText(wcCurrentUri);
+        copyText(copyVal);
         wcTarget.textContent = "복사 완료 ✓";
         try {
-          window.setTimeout(function () { wcTarget.textContent = "URI 복사"; }, 1800);
+          window.setTimeout(function () { wcTarget.textContent = restoreLabel; }, 1800);
         } catch (e) {}
         return;
       }
-      var wcKind = wcTarget.getAttribute("data-wc");
-      var links = wcUniversalLinks(wcCurrentUri);
-      if (wcKind && links[wcKind]) {
-        event.preventDefault();
-        openHttps(links[wcKind]);
-        return;
+      if (wcCurrentUri) {
+        var wcKind = wcTarget.getAttribute("data-wc");
+        var links = wcUniversalLinks(wcCurrentUri);
+        if (wcKind && links[wcKind]) {
+          event.preventDefault();
+          openHttps(links[wcKind]);
+          return;
+        }
       }
     }
     var assetBar = document.getElementById("asset-presets");
@@ -1029,25 +1093,57 @@
     };
   }
 
+  function ensureEmptyWalletFallback(ul, show) {
+    if (!ul) return;
+    var existing = ul.__coineasyEmptyEl || null;
+    if (!show) {
+      if (existing) existing.hidden = true;
+      return;
+    }
+    var parent = ul.parentElement || ul.parentNode;
+    if (!parent || typeof parent.appendChild !== "function") return;
+    if (!existing) {
+      var box = document.createElement("div");
+      box.className = "coineasy-empty-wallets";
+      if (box.setAttribute) box.setAttribute("data-coineasy-empty-wallets", "1");
+      box.innerHTML = ""
+        + '<p class="coineasy-empty-note">이 화면에 감지된 솔라나 확장 지갑이 없어요. 아래 보유 지갑을 누르면 종목·수량이 그대로 채워진 채 바로 연결됩니다.</p>'
+        + '<div class="wallet-links wallet-links-primary">'
+        + '<button type="button" class="pill pill-primary" data-open="phantom" data-wallet-browser="1">Phantom 앱에서 바로 연결</button>'
+        + '<button type="button" class="pill pill-white" data-open="okx" data-wallet-browser="1">OKX 지갑 앱에서 연결</button>'
+        + '<button type="button" class="pill pill-white" data-open="solflare" data-wallet-browser="1">Solflare 앱에서 연결</button>'
+        + "</div>";
+      parent.appendChild(box);
+      ul.__coineasyEmptyEl = box;
+      existing = box;
+    }
+    existing.hidden = false;
+  }
+
   function scanWalletList() {
-    if (!inTelegram()) return;
+    var tgMode = inTelegram();
     var lists = walletLists();
     for (var i = 0; i < lists.length; i++) {
-      var children = lists[i].children || [];
+      var ul = lists[i];
+      var children = ul.children || [];
+      var visibleCount = 0;
       for (var j = 0; j < children.length; j++) {
         var row = children[j];
         var title = row.querySelector ? row.querySelector(".tw-text-grey-300") : null;
         var name = walletName((title && title.textContent) || row.textContent);
-        if (HIDE_WALLET_NAMES[name]) {
+        if (tgMode && HIDE_WALLET_NAMES[name]) {
           if (row.style) row.style.display = "none";
           try { if (row.setAttribute) row.setAttribute("data-coineasy-hidden", "1"); } catch (e) {}
+        } else {
+          visibleCount++;
         }
       }
+      ensureEmptyWalletFallback(ul, visibleCount === 0);
     }
   }
 
   document.addEventListener("click", function (event) {
-    if (!inTelegram() || !event.target) return;
+    if (!event.target) return;
     var lists = walletLists();
     if (!lists.length) return;
     var node = event.target;
@@ -1078,6 +1174,13 @@
     if (!hit) return;
     var title = hit.querySelector ? hit.querySelector(".tw-text-grey-300") : null;
     var name = walletName((title && title.textContent) || hit.textContent);
+    if (name === "walletconnect" && !window.__coineasyWcProjectId) {
+      if (event.preventDefault) event.preventDefault();
+      if (event.stopPropagation) event.stopPropagation();
+      showDirectWalletPanel();
+      return;
+    }
+    if (!inTelegram()) return;
     var dest = INTERCEPT_TO[name];
     if (dest || HIDE_WALLET_NAMES[name]) {
       if (event.preventDefault) event.preventDefault();
