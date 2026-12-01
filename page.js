@@ -3,9 +3,6 @@
   // the swap card, and external links opened the Telegram way.
   var FALLBACK_MS = 1500;
   var HIDE_WALLET_NAMES = {
-    metamask: true,
-    "coinbase wallet": true,
-    coinbase: true,
     "browser extension": true,
     "mobile wallet": true
   };
@@ -15,8 +12,14 @@
     okx: "okx",
     "trust wallet": "trust",
     trust: "trust",
-    phantom: "phantom"
+    phantom: "phantom",
+    solflare: "solflare",
+    "bitget wallet": "bitget",
+    bitget: "bitget",
+    "coinbase wallet": "coinbase",
+    coinbase: "coinbase"
   };
+  var connectedInfo = null;
 
   function webApp() {
     return window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
@@ -68,22 +71,49 @@
     }
   }
 
+  function shortAddress(addr) {
+    var s = String(addr || "").trim();
+    if (s.length <= 12) return s;
+    return s.slice(0, 6) + "…" + s.slice(-4);
+  }
+
   function applyWalletLayout() {
     var inWallet = inWalletBrowser();
     var mobile = isMobileUi();
+    var tgMode = inTelegram();
     var sol = isSolanaSwap();
+    var isConnected = !!(connectedInfo && connectedInfo.address);
     var primary = document.getElementById("wallet-primary");
+    var desktopTg = document.getElementById("wallet-desktop-tg");
     var secondary = document.getElementById("wallet-wc-secondary");
     var help = document.getElementById("wallet-help");
     var hint = document.getElementById("wallet-browser-hint");
+    var connectedBanner = document.getElementById("wallet-connected-banner");
+    var stepNote = document.getElementById("wallet-step-note");
     var primaryPhantom = document.getElementById("wallet-primary-phantom");
+    var primarySolflare = document.getElementById("wallet-primary-solflare");
     var primaryOkx = document.getElementById("wallet-primary-okx");
     var helpPhantom = document.getElementById("wallet-help-phantom");
-    if (primary) primary.hidden = inWallet || !mobile;
-    if (secondary) secondary.hidden = inWallet || !mobile;
-    if (help) help.hidden = inWallet || mobile;
-    if (hint) hint.hidden = !inWallet;
+    if (primary) primary.hidden = isConnected || inWallet || !mobile;
+    if (desktopTg) desktopTg.hidden = isConnected || inWallet || mobile || !tgMode;
+    if (secondary) secondary.hidden = isConnected || inWallet || !mobile || sol;
+    if (help) help.hidden = isConnected || inWallet || mobile;
+    if (hint) hint.hidden = isConnected || !inWallet;
+    if (connectedBanner) {
+      if (isConnected) {
+        connectedBanner.textContent = "지갑 연결 완료 (" + shortAddress(connectedInfo.address) + ") — 아래 위젯에서 Swap 버튼을 눌러 서명하세요.";
+        connectedBanner.hidden = false;
+      } else {
+        connectedBanner.hidden = true;
+      }
+    }
+    if (stepNote) {
+      stepNote.textContent = sol
+        ? "솔라나 스왑 필수 안내 — 텔레그램 내부 화면은 솔라나 지갑 연결을 막아요. 아래 Phantom 또는 OKX 앱에서 열기를 누르면 지갑이 자동 연결됩니다."
+        : "1단계 종목·수량 확인 후, 2단계 아래 내 지갑 앱에서 열기를 누르면 자동 연결됩니다. (이 화면에서 연결하려면 Connect → WalletConnect 선택)";
+    }
     if (primaryPhantom) primaryPhantom.hidden = !sol;
+    if (primarySolflare) primarySolflare.hidden = !sol;
     if (helpPhantom) helpPhantom.hidden = !sol;
     if (primaryOkx) primaryOkx.className = sol ? "pill pill-white" : "pill pill-primary";
   }
@@ -542,7 +572,10 @@
       metamask: "metamask://dapp/" + pathOnly(u),
       trust: "trust://open_url?coin_id=60&url=" + encodeURIComponent(u),
       okx: "okx://wallet/dapp/url?dappUrl=" + encodeURIComponent(u),
-      phantom: "phantom://browse/" + encodeURIComponent(u) + "?ref=" + ref
+      phantom: "phantom://browse/" + encodeURIComponent(u) + "?ref=" + ref,
+      solflare: "solflare://ul/v1/browse/" + encodeURIComponent(u) + "?ref=" + ref,
+      bitget: "bitkeep://bkconnect?action=dapp&url=" + encodeURIComponent(u),
+      coinbase: "cbwallet://dapp?url=" + encodeURIComponent(u)
     };
   }
 
@@ -553,6 +586,9 @@
       trust: "https://link.trustwallet.com/open_url?coin_id=60&url=" + encodeURIComponent(u),
       okx: "https://web3.okx.com/download?deeplink=" + encodeURIComponent("okx://wallet/dapp/url?dappUrl=" + encodeURIComponent(u)),
       phantom: "https://phantom.app/ul/browse/" + encodeURIComponent(u) + "?ref=" + ref,
+      solflare: "https://solflare.com/ul/v1/browse/" + encodeURIComponent(u) + "?ref=" + ref,
+      bitget: "https://bkcode.vip?action=dapp&url=" + encodeURIComponent(u),
+      coinbase: "https://go.cb-w.com/dapp?cb_url=" + encodeURIComponent(u),
       browser: u
     };
   }
@@ -662,7 +698,8 @@
     return {
       metamask: "https://metamask.app.link/wc?uri=" + enc,
       trust: "https://link.trustwallet.com/wc?uri=" + enc,
-      okx: "https://www.okx.com/download?deeplink=" + encodeURIComponent("okx://main/wc?uri=" + enc)
+      okx: "https://www.okx.com/download?deeplink=" + encodeURIComponent("okx://main/wc?uri=" + enc),
+      rainbow: "https://rnbwapp.com/wc?uri=" + enc
     };
   }
 
@@ -730,17 +767,22 @@
     section.className = "card card-wc";
     section.hidden = true;
     section.innerHTML = ""
-      + "<h2>WalletConnect</h2>"
-      + "<p>같은 전화에서는 아래 지갑 버튼으로 연결하세요. QR은 다른 기기의 지갑으로 스캔할 수 있어요. 지갑에서 승인한 뒤 이 화면으로 돌아와 주세요.</p>"
-      + '<div class="wc-qr" id="coineasy-wc-qr" aria-hidden="false"></div>'
-      + '<input id="coineasy-wc-uri" class="wc-uri" readonly value="">'
+      + "<h2>텔레그램 WalletConnect 지갑 연결</h2>"
+      + '<p id="coineasy-wc-desc">아래 보유한 지갑 버튼을 누르면 지갑 앱이 열리고 연결 승인 창이 뜹니다. 승인한 뒤 텔레그램으로 돌아와 주세요. (PC는 아래 QR 스캔)</p>'
+      + '<div class="wallet-links" id="coineasy-wc-sol-tip" hidden>'
+      + '<button type="button" class="pill pill-primary" data-open="phantom" data-wallet-browser="1">Phantom 앱에서 바로 열기</button>'
+      + '<button type="button" class="pill pill-white" data-open="okx" data-wallet-browser="1">OKX 지갑 앱에서 열기</button>'
+      + "</div>"
       + '<div class="wallet-links">'
+      + '<button type="button" class="pill pill-primary" data-wc="okx">OKX로 연결</button>'
       + '<button type="button" class="pill pill-white" data-wc="metamask">MetaMask로 연결</button>'
-      + '<button type="button" class="pill pill-white" data-wc="okx">OKX로 연결</button>'
       + '<button type="button" class="pill pill-white" data-wc="trust">Trust로 연결</button>'
+      + '<button type="button" class="pill pill-white" data-wc="rainbow">Rainbow로 연결</button>'
       + '<button type="button" class="pill pill-ghost" data-wc-copy>URI 복사</button>'
       + '<button type="button" class="pill pill-ghost" data-wc-close>닫기</button>'
-      + "</div>";
+      + "</div>"
+      + '<div class="wc-qr" id="coineasy-wc-qr" aria-hidden="false"></div>'
+      + '<input id="coineasy-wc-uri" class="wc-uri" readonly value="">';
     var anchor = document.getElementById("wallet-wc-secondary") || document.getElementById("wallet-help");
     if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(section, anchor);
     else if (document.body) document.body.appendChild(section);
@@ -758,6 +800,15 @@
     var panel = ensureWcPanel();
     if (!panel) return;
     panel.hidden = false;
+    var solTip = document.getElementById("coineasy-wc-sol-tip");
+    var descEl = document.getElementById("coineasy-wc-desc");
+    var sol = isSolanaSwap();
+    if (solTip) solTip.hidden = !sol;
+    if (descEl) {
+      descEl.textContent = sol
+        ? "솔라나 토큰은 WalletConnect 대신 지갑 앱에서 열어야 연결됩니다. 위 Phantom 또는 OKX 앱에서 바로 열기를 눌러 주세요."
+        : "아래 보유한 지갑 버튼을 누르면 지갑 앱이 열리고 연결 승인 창이 뜹니다. 승인한 뒤 텔레그램으로 돌아와 주세요. (PC는 아래 QR 스캔)";
+    }
     var input = document.getElementById("coineasy-wc-uri");
     if (input) input.value = wcUri;
     renderWcQr(document.getElementById("coineasy-wc-qr"), wcUri);
@@ -768,6 +819,20 @@
     if (wcCurrentUri) wcDismissedUri = wcCurrentUri;
     if (wcPanel) wcPanel.hidden = true;
   }
+
+  window.__coineasyOnWcUri = function (uri) {
+    if (inTelegram() && uri) {
+      showWcPanel(uri, true);
+    }
+  };
+
+  window.__coineasyOnWalletConnected = function (info) {
+    connectedInfo = info || null;
+    if (connectedInfo && connectedInfo.address) {
+      hideWcPanel();
+    }
+    applyWalletLayout();
+  };
 
   var originalOpen = window.open;
   window.open = function (url, target, features) {
@@ -833,7 +898,16 @@
     var target = event.target && event.target.closest ? event.target.closest("[data-open],[data-external]") : null;
     if (!target) return;
     var kind = target.getAttribute("data-open");
-    if (kind === "metamask" || kind === "trust" || kind === "okx" || kind === "phantom" || kind === "browser") {
+    if (
+      kind === "metamask" ||
+      kind === "trust" ||
+      kind === "okx" ||
+      kind === "phantom" ||
+      kind === "solflare" ||
+      kind === "bitget" ||
+      kind === "coinbase" ||
+      kind === "browser"
+    ) {
       event.preventDefault();
       if (target.getAttribute("data-wallet-browser") === "1" && kind !== "browser") {
         openInWalletBrowser(kind);
@@ -1008,7 +1082,7 @@
     if (dest || HIDE_WALLET_NAMES[name]) {
       if (event.preventDefault) event.preventDefault();
       if (event.stopPropagation) event.stopPropagation();
-      if (dest) openWallet(dest);
+      if (dest) openInWalletBrowser(dest);
     }
   }, true);
 

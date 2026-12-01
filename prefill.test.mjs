@@ -589,8 +589,8 @@ test("outside Telegram, wallet buttons use the https universal link", () => {
   env.opened.forEach((x) => assert.equal(x.opts, "window.open"));
 });
 
-test("inside Telegram, injected wallet rows are hidden and MetaMask is routed to a native link", () => {
-  const rows = ["WalletConnect", "MetaMask", "Coinbase Wallet", "Browser Extension", "OKX Wallet"].map((name) => {
+test("inside Telegram, real wallet rows stay visible and open official https links synchronously via openLink", () => {
+  const rows = ["WalletConnect", "MetaMask", "Coinbase Wallet", "Browser Extension", "OKX Wallet", "Phantom", "Solflare"].map((name) => {
     const titleEl = { textContent: name, parentElement: null };
     const row = {
       textContent: name,
@@ -606,16 +606,22 @@ test("inside Telegram, injected wallet rows are hidden and MetaMask is routed to
   });
   const env = loadPage({ forbidOpen: true, hidden: false, walletRows: rows, withObserver: true });
   assert.equal(rows[0].style.display, "");
-  assert.equal(rows[1].style.display, "none");
-  assert.equal(rows[2].style.display, "none");
+  assert.equal(rows[1].style.display, "");
+  assert.equal(rows[2].style.display, "");
   assert.equal(rows[3].style.display, "none");
   assert.equal(rows[4].style.display, "");
-  assert.equal(rows[1].attrs["data-coineasy-hidden"], "1");
+  assert.equal(rows[5].style.display, "");
+  assert.equal(rows[6].style.display, "");
+  assert.equal(rows[3].attrs["data-coineasy-hidden"], "1");
+
   const ev = { prevented: false, stopped: false, preventDefault() { this.prevented = true; }, stopPropagation() { this.stopped = true; }, target: rows[1].titleEl };
   env.listeners["click.capture"](ev);
   assert.equal(ev.prevented, true);
   assert.equal(ev.stopped, true);
-  assert.deepEqual(env.assigned, ["metamask://dapp/squidkorea.netlify.app/?fromChain=8453&amount=100"]);
+  assert.deepEqual(env.assigned, []);
+  assert.deepEqual(env.opened, [
+    { url: "https://metamask.app.link/dapp/squidkorea.netlify.app/?fromChain=8453&amount=100", opts: { try_instant_view: false } },
+  ]);
 });
 
 test("inside Telegram, window.open https links go through openLink so WalletConnect can hand off", () => {
@@ -1199,4 +1205,31 @@ test("asset spotlight renders hyperlinked latest news and opens headlines via Te
   assert.deepEqual(env.opened, [
     { url: "https://news.google.com/rss/articles/CBMiTestArticle123", opts: { try_instant_view: false } },
   ]);
+});
+
+test("OptionsCtrl URI hook pops fixed WalletConnect overlay and wallet connection hook updates connected banner", () => {
+  const css = readFileSync(new URL("./page.css", import.meta.url), "utf8");
+  assert.match(css, /\.card-wc\s*\{[\s\S]*position:\s*fixed[\s\S]*z-index:\s*2147483647/);
+
+  const env = loadPage({ platform: "ios", forbidOpen: true });
+  const connectedBanner = env.document.createElement("p");
+  connectedBanner.id = "wallet-connected-banner";
+  connectedBanner.hidden = true;
+
+  const wcUri = "wc:live11223344@2?relay-protocol=irn&symKey=abcdef";
+  env.window.__coineasyOnWcUri(wcUri);
+  const panel = env.document.getElementById("coineasy-wc");
+  assert.ok(panel);
+  assert.equal(panel.hidden, false);
+  assert.equal(env.document.getElementById("coineasy-wc-uri").value, wcUri);
+
+  env.window.__coineasyOnWalletConnected({
+    evm: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    solana: "",
+    address: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+  });
+  assert.equal(panel.hidden, true);
+  assert.equal(env.primary.hidden, true);
+  assert.equal(connectedBanner.hidden, false);
+  assert.match(connectedBanner.textContent, /0x8335…2913/);
 });
