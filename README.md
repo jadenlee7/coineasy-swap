@@ -1,3 +1,19 @@
+<p align="center">
+  <img src="docs/brand/coineasy-logo-oct.svg" alt="CoinEasy" width="280">
+</p>
+
+# CoinEasy Swap · 코인이지 스왑
+
+**한국어** · **English**
+
+스퀴드 공식 위젯을 쓰는 텔레그램 미니앱입니다. (`t.me/Squid_quiz_bot/swap`)
+
+Telegram Mini App that mounts Squid’s official swap widget. (`t.me/Squid_quiz_bot/swap`)
+
+[웹사이트](https://www.coineasy.xyz/) · [인사이트](https://insights.coineasy.xyz/) · [배우기](https://learn.coineasy.xyz/) · [X](https://x.com/Coiniseasy) · [텔레그램](https://t.me/coiniseasy) · [YouTube](https://www.youtube.com/@CoinEasy)
+
+---
+
 # coineasy-swap
 
 CoinEasy x Squid swap, a Telegram Mini App (`t.me/Squid_quiz_bot/swap`).
