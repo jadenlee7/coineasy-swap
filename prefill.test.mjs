@@ -1337,3 +1337,148 @@ test("empty Solana Select your wallet list injects Phantom, OKX, and Solflare di
   assert.match(parent.children[0].innerHTML, /OKX 지갑 앱에서 연결/);
   assert.match(parent.children[0].innerHTML, /Solflare 앱에서 연결/);
 });
+
+test("anonymous funnel edge function stores immutable zero-PII keys and aggregates conversion rates", async () => {
+  const { createFunnelHandler } = await import("./netlify/edge-functions/funnel.js");
+  const savedKeys = [];
+  const fakeStore = {
+    async set(key, value) {
+      savedKeys.push({ key, value });
+    },
+    async list({ prefix }) {
+      return {
+        blobs: savedKeys
+          .filter((entry) => entry.key.startsWith(prefix))
+          .map((entry) => ({ key: entry.key, etag: "1" })),
+      };
+    },
+  };
+  const fixedNow = new Date("2026-12-01T15:00:00Z");
+  const handler = createFunnelHandler({
+    openStore: () => fakeStore,
+    nowFn: () => fixedNow,
+  });
+
+  // Invalid stage rejected
+  const badResp = await handler(
+    new Request("https://squidkorea.netlify.app/api/funnel", {
+      method: "POST",
+      body: JSON.stringify({ stage: "arbitrary_sql" }),
+    })
+  );
+  assert.equal(badResp.status, 400);
+
+  // Record 2 opens, 1 wallet_tap (with injected PII attempt that must be stripped), 1 wallet_connected
+  const events = [
+    { stage: "open", surface: "tg_miniapp", asset: "ant", chain: "solana" },
+    { stage: "open", surface: "wallet_browser", asset: "ant", chain: "solana" },
+    {
+      stage: "wallet_tap",
+      surface: "tg_miniapp",
+      asset: "ant",
+      wallet: "phantom",
+      chain: "solana",
+      address: "0x1234567890abcdef1234567890abcdef12345678",
+      telegram_id: 99999999,
+    },
+    {
+      stage: "wallet_connected",
+      surface: "wallet_browser",
+      asset: "0xdeadbeef1234567890",
+      wallet: "phantom",
+      chain: "solana",
+    },
+  ];
+
+  for (const ev of events) {
+    const res = await handler(
+      new Request("https://squidkorea.netlify.app/api/funnel", {
+        method: "POST",
+        body: JSON.stringify(ev),
+      })
+    );
+    assert.equal(res.status, 202);
+  }
+
+  assert.equal(savedKeys.length, 4);
+  for (const entry of savedKeys) {
+    assert.equal(entry.key.includes("1234567890"), false);
+    assert.equal(entry.key.includes("99999999"), false);
+    assert.equal(entry.key.includes("deadbeef"), false);
+  }
+
+  const getResp = await handler(
+    new Request("https://squidkorea.netlify.app/api/funnel?days=7", {
+      method: "GET",
+    })
+  );
+  assert.equal(getResp.status, 200);
+  const summary = await getResp.json();
+  assert.equal(summary.ok, true);
+  assert.equal(summary.totals.open, 2);
+  assert.equal(summary.totals.wallet_tap, 1);
+  assert.equal(summary.totals.wallet_connected, 1);
+  assert.equal(summary.conversion.open_to_tap_pct, 50);
+  assert.equal(summary.conversion.open_to_connected_pct, 50);
+  assert.equal(summary.conversion.tap_to_connected_pct, 100);
+  assert.equal(summary.by_wallet.phantom, 2);
+  assert.equal(summary.by_asset.ant, 3);
+  assert.equal(summary.by_surface.tg_miniapp.open, 1);
+  assert.equal(summary.by_surface.wallet_browser.wallet_connected, 1);
+});
+
+test("page.js fires deduped anonymous funnel beacons (open -> wallet_tap -> wallet_connected) with zero wallet address leakage", () => {
+  const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  assert.match(html, /id="swap-quest-tip"/);
+  assert.match(html, /\+50 XP 보너스/);
+
+  const env = loadPage({ platform: "ios", forbidOpen: true });
+  const beacons = [];
+  env.window.navigator = {
+    sendBeacon(url, body) {
+      beacons.push({ url, body: JSON.parse(body) });
+      return true;
+    },
+  };
+  env.window.phantom = { solana: { isPhantom: true } };
+  env.window.__coineasyBoot = {
+    config: {
+      initialAssets: {
+        from: { address: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", chainId: "solana-mainnet-beta" },
+        to: { address: "ANTBTZQ1EUuTxUs3tfeampxdqTWPHmwyJmcWj4xoAyNe", chainId: "solana-mainnet-beta" },
+      },
+    },
+    amount: "5",
+    startParam: "",
+  };
+
+  // Boot fires open once even if DOMContentLoaded fires multiple times
+  env.listeners.DOMContentLoaded();
+  env.listeners.DOMContentLoaded();
+  assert.equal(beacons.length, 1);
+  assert.equal(beacons[0].url, "/api/funnel");
+  assert.deepEqual(beacons[0].body, {
+    stage: "open",
+    surface: "tg_miniapp",
+    asset: "ant",
+    wallet: "none",
+    chain: "solana",
+  });
+
+  // Tap Phantom direct button -> wallet_tap
+  env.clickPrimary("phantom");
+  assert.equal(beacons.length, 2);
+  assert.equal(beacons[1].body.stage, "wallet_tap");
+  assert.equal(beacons[1].body.wallet, "phantom");
+  assert.equal(beacons[1].body.asset, "ant");
+
+  // Connect wallet -> wallet_connected once, never leaking address
+  const secretWallet = "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU";
+  env.window.__coineasyOnWalletConnected({ address: secretWallet, solana: true });
+  env.window.__coineasyOnWalletConnected({ address: secretWallet, solana: true });
+  assert.equal(beacons.length, 3);
+  assert.equal(beacons[2].body.stage, "wallet_connected");
+  assert.equal(beacons[2].body.wallet, "phantom");
+  assert.equal(beacons[2].body.chain, "solana");
+  assert.equal(JSON.stringify(beacons).includes(secretWallet), false);
+});

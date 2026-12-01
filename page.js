@@ -370,6 +370,100 @@
     return "https://squidkorea.netlify.app";
   }
 
+  var funnelSeen = {};
+
+  function currentSurface() {
+    if (inTelegram()) return "tg_miniapp";
+    if (inWalletBrowser()) return "wallet_browser";
+    if (isMobileUi()) return "mobile_web";
+    return "desktop_web";
+  }
+
+  function currentAssetTag() {
+    var boot = window.__coineasyBoot;
+    var init = boot && boot.config && boot.config.initialAssets ? boot.config.initialAssets : null;
+    var toAsset = init && init.to ? init.to : null;
+    var toAddr = toAsset && toAsset.address ? String(toAsset.address).toLowerCase() : "";
+    if (!toAddr) return "default";
+    for (var k in ASSET_PRESETS) {
+      if (Object.prototype.hasOwnProperty.call(ASSET_PRESETS, k)) {
+        if (ASSET_PRESETS[k].toToken.toLowerCase() === toAddr) return k;
+      }
+    }
+    if (ETH_ADDRESSES[toAddr]) return "eth";
+    if (CANONICAL_SKIP_DYOR[toAddr]) return "usdc";
+    return "custom";
+  }
+
+  function currentChainTag() {
+    if (isSolanaSwap()) return "solana";
+    var boot = window.__coineasyBoot;
+    var init = boot && boot.config && boot.config.initialAssets ? boot.config.initialAssets : null;
+    var toChain = init && init.to && init.to.chainId ? String(init.to.chainId) : "";
+    var map = { "8453": "base", "42161": "arbitrum", "1": "ethereum", "10": "optimism", "137": "polygon" };
+    return map[toChain] || "evm";
+  }
+
+  function detectedWalletKind() {
+    if (window.okxwallet) return "okx";
+    if (window.phantom && window.phantom.solana) return "phantom";
+    if (window.solflare) return "solflare";
+    if (window.ethereum && window.ethereum.isMetaMask) return "metamask";
+    if (window.ethereum && window.ethereum.isTrust) return "trust";
+    if (window.ethereum && window.ethereum.isCoinbaseWallet) return "coinbase";
+    if (hasInjectedWallet()) return "injected";
+    return "wc";
+  }
+
+  function sanitizeFunnelTag(val, fallback) {
+    var s = String(val || "").trim().toLowerCase();
+    if (!s || /^0x[0-9a-f]{4,}$/i.test(s) || !/^[a-z0-9_-]{1,16}$/.test(s)) {
+      return fallback || "none";
+    }
+    return s;
+  }
+
+  function trackFunnel(stage, extra, oncePerSession) {
+    var cleanStage = sanitizeFunnelTag(stage, "");
+    if (!cleanStage) return;
+    var opts = extra || {};
+    var payload = {
+      stage: cleanStage,
+      surface: currentSurface(),
+      asset: sanitizeFunnelTag(opts.asset || currentAssetTag(), "none"),
+      wallet: sanitizeFunnelTag(opts.wallet, "none"),
+      chain: sanitizeFunnelTag(opts.chain || currentChainTag(), "none")
+    };
+    if (oncePerSession) {
+      var dedupeKey = cleanStage + ":" + payload.surface + ":" + payload.chain;
+      if (funnelSeen[dedupeKey]) return;
+      try {
+        if (window.sessionStorage && window.sessionStorage.getItem("ce_fnl_" + dedupeKey)) {
+          funnelSeen[dedupeKey] = true;
+          return;
+        }
+        if (window.sessionStorage) {
+          window.sessionStorage.setItem("ce_fnl_" + dedupeKey, "1");
+        }
+      } catch (e0) {}
+      funnelSeen[dedupeKey] = true;
+    }
+    if (typeof window.__coineasyTrackHook === "function") {
+      try { window.__coineasyTrackHook(payload); } catch (e1) {}
+    }
+    var endpoint = newsEndpointBase() + "/api/funnel";
+    var body = JSON.stringify(payload);
+    var nav = window.navigator;
+    if (nav && typeof nav.sendBeacon === "function") {
+      try { nav.sendBeacon(endpoint, body); return; } catch (e2) {}
+    }
+    if (nav && typeof window.fetch === "function") {
+      try {
+        window.fetch(endpoint, { method: "POST", body: body, keepalive: true }).catch(function () {});
+      } catch (e3) {}
+    }
+  }
+
   function loadAssetNews(activeKey, toChain, toAddr) {
     var box = document.getElementById("asset-news");
     var more = document.getElementById("asset-news-more");
@@ -556,6 +650,10 @@
     params.set("toChain", spec.toChain);
     params.set("toToken", spec.toToken);
     params.set("amount", amt);
+    trackFunnel("asset_select", {
+      asset: cleanKey,
+      chain: spec.toChain === "solana-mainnet-beta" ? "solana" : "base"
+    });
     var nextUrl = (window.location.origin || "") + (window.location.pathname || "/") + "?" + params.toString();
     try {
       window.location.assign(nextUrl);
@@ -635,6 +733,7 @@
   }
 
   function openWallet(kind) {
+    trackFunnel("wallet_tap", { wallet: kind });
     var u = swapUrl();
     var https = httpsLinks(u);
     if (kind === "browser") {
@@ -653,6 +752,7 @@
     var https = httpsLinks(swapUrl());
     var url = https[kind];
     if (!url) return;
+    trackFunnel("wallet_tap", { wallet: kind });
     var tg = getTg();
     if (tg && tg.openLink) {
       try {
@@ -810,6 +910,7 @@
     var panel = ensureWcPanel();
     if (!panel) return;
     panel.hidden = false;
+    trackFunnel("wc_sheet", { wallet: "direct_sheet" });
     var sol = isSolanaSwap();
     var titleEl = document.getElementById("coineasy-wc-title");
     var descEl = document.getElementById("coineasy-wc-desc");
@@ -846,6 +947,7 @@
     var panel = ensureWcPanel();
     if (!panel) return;
     panel.hidden = false;
+    trackFunnel("wc_sheet", { wallet: "wc_qr" });
     var titleEl = document.getElementById("coineasy-wc-title");
     var solTip = document.getElementById("coineasy-wc-sol-tip");
     var directEvm = document.getElementById("coineasy-wc-direct-evm");
@@ -884,6 +986,10 @@
     connectedInfo = info || null;
     if (connectedInfo && connectedInfo.address) {
       hideWcPanel();
+      trackFunnel("wallet_connected", {
+        wallet: detectedWalletKind(),
+        chain: connectedInfo.solana ? "solana" : "evm"
+      }, true);
     }
     applyWalletLayout();
   };
@@ -936,6 +1042,7 @@
         var links = wcUniversalLinks(wcCurrentUri);
         if (wcKind && links[wcKind]) {
           event.preventDefault();
+          trackFunnel("wallet_tap", { wallet: wcKind });
           openHttps(links[wcKind]);
           return;
         }
@@ -1204,6 +1311,9 @@
     applyWalletLayout();
     syncAssetPresets();
     syncAmountPresets();
+    if (window.__coineasyBoot) {
+      trackFunnel("open", null, true);
+    }
   }
 
   syncBootUi();

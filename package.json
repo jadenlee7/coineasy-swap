@@ -1,0 +1,10 @@
+{
+  "name": "coineasy-swap",
+  "private": true,
+  "scripts": {
+    "test": "node --test prefill.test.mjs"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^8.1.0"
+  }
+}

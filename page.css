@@ -98,4 +98,7 @@ a { color: inherit; }
 .asset-news-list a { color: var(--squid-white); text-decoration: underline; text-decoration-color: rgba(188, 142, 228, 0.55); text-underline-offset: 2px; }
 .asset-news-meta { color: var(--squid-grey); font-size: 10.5px; margin-left: 4px; }
 .dyor-note { margin-top: 8px; color: #8A8A8A; font-size: 10.5px; line-height: 1.4; word-break: keep-all; }
+.swap-quest-tip { max-width: 480px; margin: 12px auto 0; padding: 10px 14px; border-radius: 14px; background: #121212; color: var(--squid-grey); font-size: 12px; line-height: 1.5; box-shadow: inset 0 0 0 1px #262626; word-break: keep-all; }
+.swap-quest-tip b { color: var(--squid-neon); font-weight: 600; }
+.swap-quest-tip code { background: #1E1E1E; color: var(--squid-white); padding: 1px 5px; border-radius: 6px; font-size: 11.5px; }
 .asset-route[hidden], .asset-dyor-links[hidden], .dyor-link[hidden], .asset-news[hidden], .dyor-note[hidden] { display: none !important; }
