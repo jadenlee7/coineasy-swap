@@ -10,6 +10,13 @@
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
+  <header class="squid-topbar">
+    <div class="squid-brand">
+      <img src="squid-logo.svg" alt="Squid" width="22" height="22">
+      <span>Squid <b>크로스체인 스왑</b></span>
+    </div>
+    <span class="squid-badge">70+ Chains · 비수탁</span>
+  </header>
   <p class="notice">CoinEasy는 자금을 보관하지 않아요. 견적에는 CoinEasy 연동 수수료 0.25%가 포함돼요.</p>
 
   <section class="card card-primary" id="wallet-primary" hidden>
@@ -86,26 +93,34 @@
     </div>
   </section>
 
-  <section class="card" id="wallet-help">
-    <h2>지갑 연결이 안 되면</h2>
-    <p>텔레그램 안에서는 <b>WalletConnect</b>를 고르면 가장 잘 돼요. 그래도 안 되면 지갑 앱에서 바로 열어 주세요. 수량은 그대로 채워져요.</p>
-    <div class="wallet-links">
-      <button type="button" class="pill pill-white" id="wallet-help-phantom" data-open="phantom" hidden>Phantom으로 열기</button>
-      <button type="button" class="pill pill-white" data-open="metamask">MetaMask로 열기</button>
-      <button type="button" class="pill pill-white" data-open="trust">Trust로 열기</button>
-      <button type="button" class="pill pill-white" data-open="okx">OKX로 열기</button>
-      <button type="button" class="pill pill-ghost" data-open="browser">브라우저로 열기</button>
-    </div>
+  <section class="card card-acc-wrap" id="wallet-help">
+    <details class="card-acc">
+      <summary><h2>지갑 연결이 안 되면</h2></summary>
+      <div class="card-acc-body">
+        <p>텔레그램 안에서는 <b>WalletConnect</b>를 고르면 가장 잘 돼요. 그래도 안 되면 지갑 앱에서 바로 열어 주세요. 수량은 그대로 채워져요.</p>
+        <div class="wallet-links">
+          <button type="button" class="pill pill-white" id="wallet-help-phantom" data-open="phantom" hidden>Phantom으로 열기</button>
+          <button type="button" class="pill pill-white" data-open="metamask">MetaMask로 열기</button>
+          <button type="button" class="pill pill-white" data-open="trust">Trust로 열기</button>
+          <button type="button" class="pill pill-white" data-open="okx">OKX로 열기</button>
+          <button type="button" class="pill pill-ghost" data-open="browser">브라우저로 열기</button>
+        </div>
+      </div>
+    </details>
   </section>
 
-  <section class="card card-facts">
-    <h2>어디에 연결되나요</h2>
-    <ul class="facts">
-      <li><span>스왑 화면</span><b>Squid 위젯</b></li>
-      <li><span>견적과 경로</span><b>Squid API</b></li>
-      <li><span>거래 조회</span><a href="https://scan.squidrouter.com" target="_blank" rel="noopener" data-external>Squid 스캔</a></li>
-      <li><span>코인이지 생태계</span><a href="https://learn.coineasy.xyz/world/" target="_blank" rel="noopener noreferrer" data-external>세계 지도 · 내 농장 여권</a></li>
-    </ul>
+  <section class="card card-facts card-acc-wrap">
+    <details class="card-acc">
+      <summary><h2>어디에 연결되나요</h2></summary>
+      <div class="card-acc-body">
+        <ul class="facts">
+          <li><span>스왑 화면</span><b>Squid 위젯</b></li>
+          <li><span>견적과 경로</span><b>Squid API</b></li>
+          <li><span>거래 조회</span><a href="https://scan.squidrouter.com" target="_blank" rel="noopener" data-external>Squid 스캔</a></li>
+          <li><span>코인이지 생태계</span><a href="https://learn.coineasy.xyz/world/" target="_blank" rel="noopener noreferrer" data-external>세계 지도 · 내 농장 여권</a></li>
+        </ul>
+      </div>
+    </details>
   </section>
 
   <script src="qrcode-lite.js"></script>

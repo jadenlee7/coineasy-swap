@@ -26,6 +26,12 @@ a { color: inherit; }
 .pill-ghost { background: transparent; color: var(--squid-white); box-shadow: inset 0 0 0 1px #3C3C3C; }
 .pill:active { transform: scale(0.98); }
 
+.squid-topbar { max-width: 480px; margin: 0 auto 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 2px; }
+.squid-brand { display: inline-flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 600; color: var(--squid-white); letter-spacing: -0.015em; }
+.squid-brand img { width: 22px; height: 22px; border-radius: 6px; display: block; }
+.squid-brand b { color: var(--squid-neon); font-weight: 700; }
+.squid-badge { display: inline-flex; align-items: center; justify-content: center; padding: 5px 10px; border-radius: 999px; background: #141414; color: var(--squid-lavender); font-size: 11px; font-weight: 600; line-height: 1; box-shadow: inset 0 0 0 1px #2B2B2B; }
+
 .notice { max-width: 480px; margin: 0 auto 8px; color: var(--squid-grey); font-size: 12px; line-height: 1.45; font-weight: 400; word-break: keep-all; }
 .widget { display: flex; justify-content: center; width: 100%; max-width: 480px; margin: 0 auto; min-height: 640px; }
 .widget:empty::before { content: "불러오는 중"; color: #6B6B6B; font-size: 14px; margin-top: 120px; }
@@ -78,12 +84,22 @@ a { color: inherit; }
 .pill[hidden], .wallet-browser-hint[hidden] { display: none !important; }
 .wallet-browser-hint { max-width: 480px; margin: 8px auto; padding: 10px 14px; border-radius: 14px; background: var(--squid-card); color: var(--squid-neon); font-size: 12px; line-height: 1.45; text-align: center; box-shadow: inset 0 0 0 1px var(--squid-line); word-break: keep-all; }
 
-.asset-spotlight { max-width: 480px; margin: 10px auto; padding: 14px; border-radius: 20px; background: var(--squid-card); box-shadow: inset 0 0 0 1px var(--squid-line); }
-.asset-spotlight-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
-.asset-spotlight-title { font-size: 13px; font-weight: 600; color: var(--squid-white); }
+.card-acc-wrap { padding: 13px 16px; margin-top: 10px; border-radius: 18px; }
+.card-acc summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.card-acc summary::-webkit-details-marker { display: none; }
+.card-acc summary h2 { margin: 0; font-size: 13.5px; font-weight: 600; color: var(--squid-grey); }
+.card-acc summary::after { content: "열기 ▾"; font-size: 11.5px; color: #7C7C7C; font-weight: 600; }
+.card-acc[open] summary h2 { color: var(--squid-white); }
+.card-acc[open] summary::after { content: "접기 ▴"; color: var(--squid-neon); }
+.card-acc-body { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--squid-line); }
+
+.asset-spotlight { max-width: 480px; margin: 8px auto; padding: 12px 14px; border-radius: 18px; background: var(--squid-card); box-shadow: inset 0 0 0 1px var(--squid-line); }
+.asset-spotlight-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+.asset-spotlight-title { font-size: 12.5px; font-weight: 600; color: var(--squid-white); }
 .asset-spotlight-sub { font-size: 11px; color: var(--squid-grey); }
-.asset-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.pill-asset { background: #161616; color: var(--squid-white); font-size: 12px; padding: 8px 12px; box-shadow: inset 0 0 0 1px #2E2E2E; }
+.asset-chips { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 6px; padding-bottom: 2px; scrollbar-width: none; -ms-overflow-style: none; }
+.asset-chips::-webkit-scrollbar { display: none; }
+.pill-asset { flex: 0 0 auto; background: #161616; color: var(--squid-white); font-size: 12px; padding: 7px 12px; box-shadow: inset 0 0 0 1px #2E2E2E; }
 .pill-asset[aria-pressed="true"] { background: var(--squid-lavender); color: #000000; box-shadow: none; }
 .asset-route { margin-top: 10px; font-size: 12px; font-weight: 600; color: var(--squid-neon); line-height: 1.4; word-break: keep-all; }
 .asset-tip { margin-top: 8px; color: var(--squid-grey); font-size: 11.5px; line-height: 1.5; word-break: keep-all; }
