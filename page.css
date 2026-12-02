@@ -28,7 +28,7 @@ a { color: inherit; }
 
 .squid-topbar { max-width: 480px; margin: 0 auto 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 2px; }
 .squid-brand { display: inline-flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 600; color: var(--squid-white); letter-spacing: -0.015em; }
-.squid-brand img { width: 22px; height: 22px; border-radius: 6px; display: block; }
+.squid-brand img { width: 24px; height: 24px; border-radius: 7px; display: block; background: var(--squid-neon); padding: 3px; }
 .squid-brand b { color: var(--squid-neon); font-weight: 700; }
 .squid-badge { display: inline-flex; align-items: center; justify-content: center; padding: 5px 10px; border-radius: 999px; background: #141414; color: var(--squid-lavender); font-size: 11px; font-weight: 600; line-height: 1; box-shadow: inset 0 0 0 1px #2B2B2B; }
 
