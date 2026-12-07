@@ -118,3 +118,11 @@ a { color: inherit; }
 .swap-quest-tip b { color: var(--squid-neon); font-weight: 600; }
 .swap-quest-tip code { background: #1E1E1E; color: var(--squid-white); padding: 1px 5px; border-radius: 6px; font-size: 11.5px; }
 .asset-route[hidden], .asset-dyor-links[hidden], .dyor-link[hidden], .asset-news[hidden], .dyor-note[hidden] { display: none !important; }
+
+/* One-tap: one big wallet button, the rest as a compact pair. Swap widget sits right under the amount chips. */
+.wallet-links-primary { grid-template-columns: 1fr 1fr; gap: 8px; }
+.wallet-links-primary .pill-primary { grid-column: 1 / -1; }
+.wallet-links-primary .pill-white { font-size: 14px; padding: 13px 10px; }
+.card-primary { padding: 14px 16px; }
+.amount-presets { margin: 8px auto 10px; }
+.asset-spotlight { margin-top: 12px; }
