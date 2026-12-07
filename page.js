@@ -109,8 +109,8 @@
     }
     if (stepNote) {
       stepNote.textContent = sol
-        ? "솔라나 스왑 필수 안내 — 텔레그램 내부 화면은 솔라나 지갑 연결을 막아요. 아래 Phantom 또는 OKX 앱에서 열기를 누르면 지갑이 자동 연결됩니다."
-        : "1단계 종목·수량 확인 후, 2단계 아래 내 지갑 앱에서 열기를 누르면 자동 연결됩니다. (이 화면에서 연결하려면 Connect → WalletConnect 선택)";
+        ? "솔라나는 지갑 앱에서 열어야 연결돼요. 아래 Phantom 버튼 한 번이면 끝나요."
+        : "쓰는 지갑 버튼 한 번이면 종목·수량 그대로 지갑에서 열려요.";
     }
     if (primaryPhantom) primaryPhantom.hidden = !sol;
     if (primarySolflare) primarySolflare.hidden = !sol;
