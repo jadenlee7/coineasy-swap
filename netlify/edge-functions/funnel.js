@@ -11,6 +11,7 @@ const ALLOWED_STAGES = new Set([
   "wallet_tap",
   "wc_sheet",
   "wallet_connected",
+  "verify_tap",
 ]);
 const ALLOWED_SURFACES = new Set([
   "tg_miniapp",
@@ -109,6 +110,7 @@ function emptyStageCounts() {
     wallet_tap: 0,
     wc_sheet: 0,
     wallet_connected: 0,
+    verify_tap: 0,
   };
 }
 

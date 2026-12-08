@@ -1443,6 +1443,9 @@ test("page.js fires deduped anonymous funnel beacons (open -> wallet_tap -> wall
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   assert.match(html, /id="swap-quest-tip"/);
   assert.match(html, /\+50 XP 보너스/);
+  assert.match(html, /id="btn-bot-verify"/);
+  assert.match(html, /https:\/\/t\.me\/Squid_quiz_bot\?start=verify/);
+  assert.doesNotMatch(html, /\/swap tx/);
 
   const env = loadPage({ platform: "ios", forbidOpen: true });
   const beacons = [];
@@ -1499,4 +1502,33 @@ test("page.js fires deduped anonymous funnel beacons (open -> wallet_tap -> wall
   assert.equal(beacons[3].body.wallet, "phantom");
   assert.equal(beacons[3].body.chain, "solana");
   assert.equal(JSON.stringify(beacons).includes(secretWallet), false);
+
+  // Tap one-click verify button -> uses openTelegramLink inside Mini App and records verify_tap
+  const tgOpened = [];
+  env.window.Telegram.WebApp.openTelegramLink = (u) => tgOpened.push(u);
+  const verifyTarget = {
+    href: "https://t.me/Squid_quiz_bot?start=verify",
+    hasAttribute(k) {
+      return k === "data-tg-bot" || k === "data-bot-action";
+    },
+    getAttribute(k) {
+      if (k === "data-tg-bot") return "https://t.me/Squid_quiz_bot?start=verify";
+      if (k === "data-bot-action") return "verify";
+      return null;
+    },
+    closest(sel) {
+      return sel === "[data-tg-bot]" ? this : null;
+    },
+  };
+  let prevented = false;
+  env.listeners.click({
+    target: verifyTarget,
+    preventDefault() {
+      prevented = true;
+    },
+  });
+  assert.equal(prevented, true);
+  assert.deepEqual(tgOpened, ["https://t.me/Squid_quiz_bot?start=verify"]);
+  assert.equal(beacons.length, 5);
+  assert.equal(beacons[4].body.stage, "verify_tap");
 });
