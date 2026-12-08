@@ -691,6 +691,18 @@
     };
   }
 
+  function openTelegramBotLink(url) {
+    if (!url) return;
+    var tg = getTg();
+    if (tg && typeof tg.openTelegramLink === "function" && /^https:\/\/t\.me\//i.test(url)) {
+      try {
+        tg.openTelegramLink(url);
+        return;
+      } catch (e0) {}
+    }
+    openHttps(url);
+  }
+
   function openHttps(url) {
     var tg = getTg();
     if (tg && tg.openLink) {
@@ -1019,6 +1031,18 @@
   };
 
   document.addEventListener("click", function (event) {
+    var botTarget = event.target && event.target.closest ? event.target.closest("[data-tg-bot]") : null;
+    if (botTarget && botTarget.hasAttribute && botTarget.hasAttribute("data-tg-bot")) {
+      var botHref = botTarget.getAttribute("data-tg-bot") || botTarget.href || "";
+      if (botHref) {
+        event.preventDefault();
+        if (botTarget.getAttribute("data-bot-action") === "verify") {
+          trackFunnel("verify_tap", { wallet: detectedWalletKind() });
+        }
+        openTelegramBotLink(botHref);
+        return;
+      }
+    }
     var openSheetTarget = event.target && event.target.closest ? event.target.closest("[data-open-wc-sheet]") : null;
     if (openSheetTarget && openSheetTarget.hasAttribute && openSheetTarget.hasAttribute("data-open-wc-sheet")) {
       event.preventDefault();

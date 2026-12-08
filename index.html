@@ -50,7 +50,14 @@
 
   <main id="squid-root" class="widget"></main>
 
-  <p class="swap-quest-tip" id="swap-quest-tip">첫 스왑 보너스 &amp; 출금 해금 — $ANT · 토큰화 주식 등 스왑 완료 후 <b>@Squid_quiz_bot</b> 에 <code>/swap tx 거래해시</code>(솔라나는 서명)를 보내면 <b>+50 XP 보너스</b>와 리워드 출금이 열려요.</p>
+  <section class="swap-quest-tip" id="swap-quest-tip" aria-label="스왑 완료 원탭 인증">
+    <p class="swap-quest-copy">첫 스왑 <b>+50 XP 보너스</b> &amp; 리워드 출금 해금 · 등록한 지갑으로 스왑을 마쳤다면 해시 복사 없이 아래 버튼만 누르세요. 봇이 자동으로 찾아 인증해요.</p>
+    <div class="swap-quest-actions">
+      <a class="pill pill-primary swap-quest-btn" id="btn-bot-verify" href="https://t.me/Squid_quiz_bot?start=verify" data-tg-bot="https://t.me/Squid_quiz_bot?start=verify" data-bot-action="verify">✅ 스왑 완료 · 원탭 자동 인증</a>
+      <a class="pill pill-white swap-quest-btn-sub" id="btn-bot-wallet" href="https://t.me/Squid_quiz_bot?start=wallet" data-tg-bot="https://t.me/Squid_quiz_bot?start=wallet" data-bot-action="wallet">💼 출금 지갑 등록</a>
+      <a class="pill pill-white swap-quest-btn-sub" id="btn-bot-claim" href="https://t.me/Squid_quiz_bot?start=claim" data-tg-bot="https://t.me/Squid_quiz_bot?start=claim" data-bot-action="claim">💸 리워드 출금하기</a>
+    </div>
+  </section>
 
   <section class="asset-spotlight" id="asset-spotlight" aria-label="추천 스왑 루트 · 인사이트 · DYOR">
     <div class="asset-spotlight-head">
