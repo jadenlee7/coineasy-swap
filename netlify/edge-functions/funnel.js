@@ -1,6 +1,9 @@
 import { getStore } from "@netlify/blobs";
 
 const STORE_NAME = "coineasy-swap-funnel";
+const TXREF_TTL_MS = 7 * 86400 * 1000;
+const EVM_TX_RE = /^0x[0-9a-fA-F]{64}$/;
+const SOL_SIG_RE = /^[1-9A-HJ-NP-Za-km-z]{64,96}$/;
 const ALLOWED_POST_HOSTS = new Set([
   "squidkorea.netlify.app",
   "jadenlee7.github.io",
@@ -53,6 +56,7 @@ function baseHeaders(request) {
     "access-control-allow-origin": allowedOriginHeader(request),
     "access-control-allow-methods": "GET, POST, OPTIONS",
     "access-control-allow-headers": "content-type",
+    "netlify-vary": "query=days|txref",
     vary: "Origin",
   };
 }
@@ -95,6 +99,16 @@ function randomHex8() {
     return Math.floor(Math.random() * 0xffffffff)
       .toString(16)
       .padStart(8, "0");
+  }
+}
+
+function randomHex12() {
+  try {
+    const arr = new Uint8Array(6);
+    crypto.getRandomValues(arr);
+    return Array.from(arr, (b) => b.toString(16).padStart(2, "0")).join("");
+  } catch {
+    return randomHex8() + randomHex8().slice(0, 4);
   }
 }
 
@@ -200,6 +214,31 @@ export function createFunnelHandler({ openStore, nowFn } = {}) {
           headers: { ...headers, "cache-control": "no-store" },
         });
       }
+      const action = String(body?.action || "").trim().toLowerCase();
+      if (action === "txref") {
+        const tx = String(body?.tx || "").trim();
+        if (!SOL_SIG_RE.test(tx) && !EVM_TX_RE.test(tx)) {
+          return new Response(JSON.stringify({ ok: false, error: "invalid_tx" }), {
+            status: 400,
+            headers: { ...headers, "cache-control": "no-store" },
+          });
+        }
+        const ref = randomHex12();
+        try {
+          const store = getFunnelStore();
+          await store.set(`txref/${ref}`, JSON.stringify({ tx, ts: getNow().getTime() }));
+        } catch {
+          return new Response(JSON.stringify({ ok: false, error: "store_unavailable" }), {
+            status: 503,
+            headers: { ...headers, "cache-control": "no-store" },
+          });
+        }
+        return new Response(JSON.stringify({ ok: true, ref }), {
+          status: 200,
+          headers: { ...headers, "cache-control": "no-store" },
+        });
+      }
+
       const stage = String(body?.stage || "").trim().toLowerCase();
       if (!ALLOWED_STAGES.has(stage)) {
         return new Response(JSON.stringify({ ok: false, error: "invalid_stage" }), {
@@ -239,6 +278,52 @@ export function createFunnelHandler({ openStore, nowFn } = {}) {
 
     if (request.method === "GET") {
       const url = new URL(request.url);
+      if (url.searchParams.has("txref")) {
+        const txref = String(url.searchParams.get("txref") || "").trim().toLowerCase();
+        if (!/^[0-9a-f]{12}$/.test(txref)) {
+          return new Response(JSON.stringify({ ok: false, error: "invalid_txref" }), {
+            status: 400,
+            headers: { ...headers, "cache-control": "no-store" },
+          });
+        }
+        let raw = null;
+        try {
+          const store = getFunnelStore();
+          raw = await store.get(`txref/${txref}`);
+        } catch {
+          return new Response(JSON.stringify({ ok: false, error: "store_unavailable" }), {
+            status: 503,
+            headers: { ...headers, "cache-control": "no-store" },
+          });
+        }
+        if (!raw) {
+          return new Response(JSON.stringify({ ok: false, error: "not_found" }), {
+            status: 404,
+            headers: { ...headers, "cache-control": "no-store" },
+          });
+        }
+        let parsed = null;
+        try {
+          parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+        } catch {
+          parsed = null;
+        }
+        const tx = String(parsed?.tx || "").trim();
+        const ts = Number(parsed?.ts || 0);
+        if (
+          (!SOL_SIG_RE.test(tx) && !EVM_TX_RE.test(tx)) ||
+          (ts > 0 && getNow().getTime() - ts > TXREF_TTL_MS)
+        ) {
+          return new Response(JSON.stringify({ ok: false, error: "expired" }), {
+            status: 404,
+            headers: { ...headers, "cache-control": "no-store" },
+          });
+        }
+        return new Response(JSON.stringify({ ok: true, tx }), {
+          status: 200,
+          headers: { ...headers, "cache-control": "no-store" },
+        });
+      }
       const daysReq = Math.max(
         1,
         Math.min(7, Number(url.searchParams.get("days") || "7") || 7)
@@ -309,7 +394,7 @@ export function createFunnelHandler({ openStore, nowFn } = {}) {
           ...headers,
           "cache-control": "public, max-age=60",
           "netlify-cdn-cache-control": "public, max-age=60, stale-while-revalidate=300",
-          "netlify-vary": "query=days",
+          "netlify-vary": "query=days|txref",
         },
       });
     }

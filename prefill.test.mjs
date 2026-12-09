@@ -1532,3 +1532,131 @@ test("page.js fires deduped anonymous funnel beacons (open -> wallet_tap -> wall
   assert.equal(beacons.length, 5);
   assert.equal(beacons[4].body.stage, "verify_tap");
 });
+
+test("funnel edge function stores and resolves 12-hex Solana txref tokens without polluting stage totals", async () => {
+  const { createFunnelHandler } = await import("./netlify/edge-functions/funnel.js");
+  const kv = new Map();
+  const fakeStore = {
+    async set(key, value) {
+      kv.set(key, value);
+    },
+    async get(key) {
+      return kv.get(key) || null;
+    },
+    async list({ prefix }) {
+      return {
+        blobs: [...kv.keys()]
+          .filter((key) => key.startsWith(prefix))
+          .map((key) => ({ key, etag: "1" })),
+      };
+    },
+  };
+  let now = new Date("2026-12-09T12:00:00Z");
+  const handler = createFunnelHandler({
+    openStore: () => fakeStore,
+    nowFn: () => now,
+  });
+
+  const solSig =
+    "4hQuqxa2fB8wN9mK3pL7vR5tY2uJ6sD1fG8hJ4kL9zX3cV5bN7mQ2wE4rT6yU8ip1pA3sD5fG7hJ9kL2zX4cV6bN";
+
+  // Reject malformed tx
+  const badTxResp = await handler(
+    new Request("https://squidkorea.netlify.app/api/funnel", {
+      method: "POST",
+      headers: { origin: "https://squidkorea.netlify.app" },
+      body: JSON.stringify({ action: "txref", tx: "not-a-valid-tx" }),
+    })
+  );
+  assert.equal(badTxResp.status, 400);
+
+  // Store valid Solana txref
+  const createResp = await handler(
+    new Request("https://squidkorea.netlify.app/api/funnel", {
+      method: "POST",
+      headers: { origin: "https://squidkorea.netlify.app" },
+      body: JSON.stringify({ action: "txref", tx: solSig }),
+    })
+  );
+  assert.equal(createResp.status, 200);
+  assert.equal(createResp.headers.get("netlify-vary"), "query=days|txref");
+  const created = await createResp.json();
+  assert.equal(created.ok, true);
+  assert.match(created.ref, /^[0-9a-f]{12}$/);
+
+  // Resolve valid txref
+  const getResp = await handler(
+    new Request(`https://squidkorea.netlify.app/api/funnel?txref=${created.ref}`, {
+      method: "GET",
+    })
+  );
+  assert.equal(getResp.status, 200);
+  assert.equal(getResp.headers.get("cache-control"), "no-store");
+  assert.equal(getResp.headers.get("netlify-vary"), "query=days|txref");
+  const resolved = await getResp.json();
+  assert.deepEqual(resolved, { ok: true, tx: solSig });
+
+  // Funnel summary remains untouched (0 opens) and carries query=days|txref vary header
+  const summaryResp = await handler(
+    new Request("https://squidkorea.netlify.app/api/funnel?days=7", { method: "GET" })
+  );
+  assert.equal(summaryResp.status, 200);
+  assert.equal(summaryResp.headers.get("netlify-vary"), "query=days|txref");
+  const summary = await summaryResp.json();
+  assert.equal(summary.totals.open, 0);
+
+  // Expire after 8 days -> 404
+  now = new Date("2026-12-18T00:00:00Z");
+  const expiredResp = await handler(
+    new Request(`https://squidkorea.netlify.app/api/funnel?txref=${created.ref}`, {
+      method: "GET",
+    })
+  );
+  assert.equal(expiredResp.status, 404);
+});
+
+test("page.js passively captures EVM and Solana swap transactionIds and upgrades #btn-bot-verify to <=64-char deep links", async () => {
+  const env = loadPage({ platform: "ios", forbidOpen: true });
+  const verifyBtn = env.document.createElement("a");
+  verifyBtn.id = "btn-bot-verify";
+  verifyBtn.href = "https://t.me/Squid_quiz_bot?start=verify";
+  verifyBtn.setAttribute("data-tg-bot", "https://t.me/Squid_quiz_bot?start=verify");
+  verifyBtn.setAttribute("data-bot-action", "verify");
+
+  const postedBodies = [];
+  env.window.fetch = async (url, init) => {
+    if (String(url).includes("/api/funnel") && init && init.method === "POST") {
+      postedBodies.push(JSON.parse(init.body));
+      return {
+        ok: true,
+        json: async () => ({ ok: true, ref: "a1b2c3d4e5f6" }),
+      };
+    }
+    return { ok: true, json: async () => ({}) };
+  };
+
+  // 1) EVM /v2/status polling auto-upgrades #btn-bot-verify synchronously to vtxe_<43b64> (48 chars <= 64)
+  const evmTx = "0x00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+  await env.window.fetch(
+    `https://v2.api.squidrouter.com/v2/status?transactionId=${evmTx}&fromChainId=8453&toChainId=42161`
+  );
+  assert.match(verifyBtn.textContent, /방금 한 스왑 감지됨/);
+  const evmParam = new URL(verifyBtn.href).searchParams.get("start");
+  assert.ok(evmParam && evmParam.startsWith("vtxe_"));
+  assert.equal(evmParam.length, 48);
+  assert.ok(evmParam.length <= 64);
+  const decodedHex = "0x" + Buffer.from(evmParam.slice(5), "base64url").toString("hex");
+  assert.equal(decodedHex, evmTx);
+
+  // 2) Subsequent Solana /v2/status polling registers 12-hex txref and sets vtxs_<12hex> (17 chars <= 64)
+  const solSig =
+    "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d8wN9mK3pL7vR5tY2uJ6sD1fG8hJ4kL9zX3cV5bN7mQ2w";
+  await env.window.fetch(
+    `https://v2.api.squidrouter.com/v2/status?transactionId=${solSig}&fromChainId=solana-mainnet-beta&toChainId=8453`
+  );
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(postedBodies.length, 1);
+  assert.deepEqual(postedBodies[0], { action: "txref", tx: solSig });
+  assert.equal(verifyBtn.href, "https://t.me/Squid_quiz_bot?start=vtxs_a1b2c3d4e5f6");
+  assert.equal(verifyBtn.getAttribute("data-tg-bot"), "https://t.me/Squid_quiz_bot?start=vtxs_a1b2c3d4e5f6");
+});

@@ -1030,14 +1030,197 @@
     return originalOpen ? originalOpen.call(window, url, target, features) : null;
   };
 
+  var B64URL_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+  var EVM_TX_RE = /^0x[0-9a-fA-F]{64}$/;
+  var SOL_SIG_RE = /^[1-9A-HJ-NP-Za-km-z]{64,96}$/;
+  var VERIFY_DETECTED_LABEL = "✅ 방금 한 스왑 감지됨 · 원탭으로 +50 XP & 출금 해금";
+  var detectedSwapTx = "";
+  var detectedVerifyUrl = "";
+  var pendingSolTxPromise = null;
+
+  function encodeEvmTxStartParam(txHash) {
+    var clean = String(txHash || "").trim();
+    if (!EVM_TX_RE.test(clean)) return "";
+    var hex = clean.slice(2).toLowerCase();
+    var bytes = [];
+    for (var i = 0; i < 64; i += 2) {
+      bytes.push(parseInt(hex.slice(i, i + 2), 16));
+    }
+    var out = "";
+    for (var j = 0; j < 32; j += 3) {
+      var b0 = bytes[j];
+      var b1 = j + 1 < 32 ? bytes[j + 1] : 0;
+      var b2 = j + 2 < 32 ? bytes[j + 2] : 0;
+      out += B64URL_CHARS[b0 >> 2];
+      out += B64URL_CHARS[((b0 & 3) << 4) | (b1 >> 4)];
+      if (j + 1 < 32) {
+        out += B64URL_CHARS[((b1 & 15) << 2) | (b2 >> 6)];
+      }
+      if (j + 2 < 32) {
+        out += B64URL_CHARS[b2 & 63];
+      }
+    }
+    return "vtxe_" + out;
+  }
+
+  function setVerifyButtonTarget(url, detected) {
+    var btn = document.getElementById("btn-bot-verify");
+    if (!btn) return;
+    if (url) {
+      btn.href = url;
+      if (typeof btn.setAttribute === "function") {
+        btn.setAttribute("data-tg-bot", url);
+      }
+    }
+    if (detected) {
+      btn.textContent = VERIFY_DETECTED_LABEL;
+    }
+  }
+
+  function registerSolanaTxRef(sig) {
+    if (typeof window.fetch !== "function") return null;
+    var endpoint = newsEndpointBase() + "/api/funnel";
+    try {
+      var p = window.fetch(endpoint, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "txref", tx: sig }),
+        keepalive: true
+      }).then(function (resp) {
+        if (!resp || !resp.ok || typeof resp.json !== "function") return "";
+        return resp.json();
+      }).then(function (data) {
+        var ref = data && data.ok && data.ref ? String(data.ref).trim().toLowerCase() : "";
+        if (/^[0-9a-f]{12}$/.test(ref) && detectedSwapTx === sig) {
+          detectedVerifyUrl = "https://t.me/Squid_quiz_bot?start=vtxs_" + ref;
+          setVerifyButtonTarget(detectedVerifyUrl, true);
+          return detectedVerifyUrl;
+        }
+        return "";
+      }).catch(function () {
+        return "";
+      });
+      pendingSolTxPromise = p.then(function (res) {
+        if (pendingSolTxPromise === p) pendingSolTxPromise = null;
+        return res;
+      });
+      return pendingSolTxPromise;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function onDetectedSwapTx(txId, authoritative) {
+    var clean = String(txId || "").trim();
+    var isEvm = EVM_TX_RE.test(clean);
+    var isSol = !isEvm && SOL_SIG_RE.test(clean);
+    if (!isEvm && !isSol) return "";
+    if (detectedSwapTx) {
+      if (!authoritative) return detectedVerifyUrl;
+      if (detectedSwapTx.toLowerCase() === clean.toLowerCase() && isEvm) return detectedVerifyUrl;
+      if (detectedSwapTx === clean && isSol) return detectedVerifyUrl;
+    }
+    detectedSwapTx = clean;
+    detectedVerifyUrl = "";
+    pendingSolTxPromise = null;
+    if (isEvm) {
+      var param = encodeEvmTxStartParam(clean);
+      if (param) {
+        detectedVerifyUrl = "https://t.me/Squid_quiz_bot?start=" + param;
+        setVerifyButtonTarget(detectedVerifyUrl, true);
+      }
+      return detectedVerifyUrl;
+    }
+    setVerifyButtonTarget("", true);
+    registerSolanaTxRef(clean);
+    return "";
+  }
+
+  function inspectNetworkUrlForSwapTx(rawUrl) {
+    if (!rawUrl) return;
+    var s = String(rawUrl);
+    if (s.indexOf("/v2/status") === -1) return;
+    try {
+      var parsed = new URL(s, "https://v2.api.squidrouter.com");
+      if (!/\/v2\/status\/?$/i.test(parsed.pathname)) return;
+      var tx = (parsed.searchParams.get("transactionId") || parsed.searchParams.get("txHash") || "").trim();
+      if (tx) onDetectedSwapTx(tx, true);
+    } catch (e) {}
+  }
+
+  function harvestSwapTxFromDom() {
+    if (detectedSwapTx) return;
+    var root = document.getElementById("squid-root");
+    if (!root || typeof root.querySelectorAll !== "function") return;
+    var anchors = [];
+    try { anchors = root.querySelectorAll("a[href]"); } catch (e) {}
+    for (var i = 0; i < anchors.length; i++) {
+      var href = anchors[i].href || (anchors[i].getAttribute && anchors[i].getAttribute("href")) || "";
+      var m = String(href).match(/\/(?:tx|gmp)\/(0x[0-9a-fA-F]{64}|[1-9A-HJ-NP-Za-km-z]{64,96})(?:[/?#]|$)/);
+      if (m && m[1]) {
+        onDetectedSwapTx(m[1], false);
+        return;
+      }
+    }
+  }
+
+  function wrapFetchFn(fn) {
+    if (typeof fn !== "function" || fn.__coineasyWrapped) return fn;
+    var wrapped = function (input) {
+      try {
+        var reqUrl = typeof input === "string" ? input : (input && input.url ? String(input.url) : "");
+        inspectNetworkUrlForSwapTx(reqUrl);
+      } catch (e) {}
+      return fn.apply(this, arguments);
+    };
+    wrapped.__coineasyWrapped = true;
+    return wrapped;
+  }
+
+  try {
+    var _rawFetch = typeof window.fetch === "function" ? wrapFetchFn(window.fetch) : window.fetch;
+    Object.defineProperty(window, "fetch", {
+      configurable: true,
+      enumerable: true,
+      get: function () { return _rawFetch; },
+      set: function (next) { _rawFetch = wrapFetchFn(next); }
+    });
+  } catch (eFetch) {
+    if (typeof window.fetch === "function") {
+      window.fetch = wrapFetchFn(window.fetch);
+    }
+  }
+
+  if (window.XMLHttpRequest && window.XMLHttpRequest.prototype && typeof window.XMLHttpRequest.prototype.open === "function") {
+    var origXhrOpen = window.XMLHttpRequest.prototype.open;
+    if (!origXhrOpen.__coineasyWrapped) {
+      var wrappedXhrOpen = function (method, url) {
+        try { inspectNetworkUrlForSwapTx(url); } catch (eXhr) {}
+        return origXhrOpen.apply(this, arguments);
+      };
+      wrappedXhrOpen.__coineasyWrapped = true;
+      window.XMLHttpRequest.prototype.open = wrappedXhrOpen;
+    }
+  }
+
+  window.__coineasyEncodeEvmTxStart = encodeEvmTxStartParam;
+  window.__coineasyOnSwapTx = onDetectedSwapTx;
+
   document.addEventListener("click", function (event) {
     var botTarget = event.target && event.target.closest ? event.target.closest("[data-tg-bot]") : null;
     if (botTarget && botTarget.hasAttribute && botTarget.hasAttribute("data-tg-bot")) {
-      var botHref = botTarget.getAttribute("data-tg-bot") || botTarget.href || "";
-      if (botHref) {
+      var isVerifyBtn = botTarget.getAttribute("data-bot-action") === "verify";
+      var botHref = (isVerifyBtn && detectedVerifyUrl) || botTarget.getAttribute("data-tg-bot") || botTarget.href || "";
+      if (botHref || (isVerifyBtn && pendingSolTxPromise)) {
         event.preventDefault();
-        if (botTarget.getAttribute("data-bot-action") === "verify") {
+        if (isVerifyBtn) {
           trackFunnel("verify_tap", { wallet: detectedWalletKind() });
+          if (!detectedVerifyUrl && pendingSolTxPromise) {
+            pendingSolTxPromise.then(function (resolvedUrl) {
+              openTelegramBotLink(resolvedUrl || botHref || "https://t.me/Squid_quiz_bot?start=verify");
+            });
+            return;
+          }
         }
         openTelegramBotLink(botHref);
         return;
@@ -1328,7 +1511,7 @@
 
   if (window.MutationObserver) {
     try {
-      new window.MutationObserver(function () { scanWalletList(); harvestWcUri(document, 0); checkWcConnected(); }).observe(
+      new window.MutationObserver(function () { scanWalletList(); harvestWcUri(document, 0); checkWcConnected(); harvestSwapTxFromDom(); }).observe(
         document.documentElement || document.body,
         { childList: true, subtree: true }
       );
