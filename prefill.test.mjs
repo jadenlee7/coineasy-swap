@@ -307,7 +307,8 @@ test("telegram start_param accepts a compact chain-token-amount payload", () => 
   const expected = { from: BASE_USDC, to: ARB_ETH, amount: "100" };
   assert.deepEqual(resolve("", "8453-USDC-42161-ETH-100"), expected);
   assert.equal(resolve("", "8453-USDC-42161-ETH-0p05").amount, "0.05");
-  assert.equal(resolve("", "56-USDC-8453-ETH-1"), null);
+  assert.equal(resolve("", "999999-USDC-8453-ETH-1"), null);
+  assert.equal(resolve("", "56-USDC-8453-ETH-1").from.chainId, "56");
 });
 
 test("page config reads a compact telegram start_param", () => {
@@ -1659,4 +1660,46 @@ test("page.js passively captures EVM and Solana swap transactionIds and upgrades
   assert.deepEqual(postedBodies[0], { action: "txref", tx: solSig });
   assert.equal(verifyBtn.href, "https://t.me/Squid_quiz_bot?start=vtxs_a1b2c3d4e5f6");
   assert.equal(verifyBtn.getAttribute("data-tg-bot"), "https://t.me/Squid_quiz_bot?start=vtxs_a1b2c3d4e5f6");
+});
+
+test("BNB Chain (56 / bnb / bsc) USDC and BNB prefill routes and compact le-n startapp resolve cleanly", () => {
+  const bnbUsdcToVirtual = resolve(
+    "?fromChain=bnb&fromToken=USDC&toChain=8453&toToken=0x0b3e328455c4059EEb9e3f84b5543F74E24e7E1b&amount=5"
+  );
+  assert.deepEqual(bnbUsdcToVirtual, {
+    from: {
+      address: "0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d",
+      chainId: "56",
+    },
+    to: {
+      address: "0x0b3e328455c4059eeb9e3f84b5543f74e24e7e1b",
+      chainId: "8453",
+    },
+    amount: "5",
+  });
+
+  const bnbNativeToBaseUsdc = resolve(
+    "?fromChain=56&fromToken=BNB&toChain=Base&toToken=USDC&amount=0.05"
+  );
+  assert.deepEqual(bnbNativeToBaseUsdc, {
+    from: {
+      address: "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      chainId: "56",
+    },
+    to: {
+      address: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      chainId: "8453",
+    },
+    amount: "0.05",
+  });
+
+  const compactToken = encodeListingStartApp(
+    "56",
+    "8453",
+    "0x0b3e328455c4059EEb9e3f84b5543F74E24e7E1b",
+    "5"
+  );
+  assert.ok(compactToken.startsWith("le-n-8453-"));
+  assert.ok(compactToken.length <= 64);
+  assert.deepEqual(resolve("", compactToken), bnbUsdcToVirtual);
 });

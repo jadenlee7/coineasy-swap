@@ -200,6 +200,24 @@
   }
 
   var ASSET_PRESETS = {
+    bnb_base: {
+      fromChain: "56",
+      toChain: "8453",
+      toToken: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      route: "추천 루트: BNB Chain USDC → Base USDC · 단일 트랜잭션 크로스체인 브릿지",
+      tip: "인사이트: 별도 브릿지·도착 체인 가스 걱정 없이 BNB Chain 스테이블코인을 Base 생태계로 한 번에 옮기는 크로스체인 루트예요. 스왑 완료 후 아래 원탭 인증으로 XP 보너스를 챙기세요.",
+      researchUrl: "https://scan.squidrouter.com/",
+      researchLabel: "Squid 스캔"
+    },
+    bnb_virtual: {
+      fromChain: "56",
+      toChain: "8453",
+      toToken: "0x0b3e328455c4059eeb9e3f84b5543f74e24e7e1b",
+      route: "추천 루트: BNB Chain USDC → Base $VIRTUAL · 브릿지+스왑 원탭 직결",
+      tip: "인사이트: BNB Chain USDC에서 브릿지와 DEX 스왑을 따로 할 필요 없이 한 번의 서명으로 Base AI 에이전트 생태계 기축 토큰 $VIRTUAL로 바로 교환해요.",
+      researchUrl: "https://www.coingecko.com/en/coins/virtual-protocol",
+      researchLabel: "CoinGecko 리서치"
+    },
     ant: {
       fromChain: "solana-mainnet-beta",
       toChain: "solana-mainnet-beta",
@@ -301,6 +319,7 @@
     "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913": true,
     "0x0b2c639c533813f4aa9d7837caf62653d097ff85": true,
     "0x3c499c542cef5e3811e1192ce70d8cc03d5c3359": true,
+    "0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d": true,
     "epjfwdd5aufqssqem2qn1xzybapc8g4weggkzwytdt1v": true
   };
 
@@ -320,7 +339,8 @@
       "42161": ["https://arbiscan.io/token/", "Arbiscan 컨트랙트", "arbitrum"],
       "1": ["https://etherscan.io/token/", "Etherscan 컨트랙트", "ethereum"],
       "10": ["https://optimistic.etherscan.io/token/", "OP Explorer", "optimism"],
-      "137": ["https://polygonscan.com/token/", "Polygonscan", "polygon"]
+      "137": ["https://polygonscan.com/token/", "Polygonscan", "polygon"],
+      "56": ["https://bscscan.com/token/", "BscScan 컨트랙트", "bsc"]
     };
     if (Object.prototype.hasOwnProperty.call(evmMap, cid) && /^0x[0-9a-fA-F]{40}$/.test(addr)) {
       var row = evmMap[cid];
@@ -340,12 +360,14 @@
       "1": "Ethereum",
       "10": "Optimism",
       "137": "Polygon",
+      "56": "BNB Chain",
       "solana-mainnet-beta": "Solana"
     };
     return map[String(chainId || "")] || String(chainId || "");
   }
 
   var NEWS_QUERIES = {
+    bnb_virtual: '"Virtuals Protocol" VIRTUAL',
     ant: '("안트로픽" OR "Anthropic") AI',
     nvdax: '("엔비디아" OR "NVIDIA") NVDA',
     tslax: '("테슬라" OR "Tesla") TSLA',
@@ -382,14 +404,21 @@
   function currentAssetTag() {
     var boot = window.__coineasyBoot;
     var init = boot && boot.config && boot.config.initialAssets ? boot.config.initialAssets : null;
+    var fromAsset = init && init.from ? init.from : null;
+    var fromChain = fromAsset && fromAsset.chainId ? String(fromAsset.chainId) : "";
     var toAsset = init && init.to ? init.to : null;
     var toAddr = toAsset && toAsset.address ? String(toAsset.address).toLowerCase() : "";
     if (!toAddr) return "default";
+    var fallbackMatch = "";
     for (var k in ASSET_PRESETS) {
       if (Object.prototype.hasOwnProperty.call(ASSET_PRESETS, k)) {
-        if (ASSET_PRESETS[k].toToken.toLowerCase() === toAddr) return k;
+        if (ASSET_PRESETS[k].toToken.toLowerCase() === toAddr) {
+          if (fromChain && String(ASSET_PRESETS[k].fromChain) === fromChain) return k;
+          if (!fallbackMatch) fallbackMatch = k;
+        }
       }
     }
+    if (fallbackMatch) return fallbackMatch;
     if (ETH_ADDRESSES[toAddr]) return "eth";
     if (CANONICAL_SKIP_DYOR[toAddr]) return "usdc";
     return "custom";
@@ -400,7 +429,7 @@
     var boot = window.__coineasyBoot;
     var init = boot && boot.config && boot.config.initialAssets ? boot.config.initialAssets : null;
     var toChain = init && init.to && init.to.chainId ? String(init.to.chainId) : "";
-    var map = { "8453": "base", "42161": "arbitrum", "1": "ethereum", "10": "optimism", "137": "polygon" };
+    var map = { "8453": "base", "42161": "arbitrum", "1": "ethereum", "10": "optimism", "137": "polygon", "56": "bnb" };
     return map[toChain] || "evm";
   }
 
@@ -560,15 +589,21 @@
     var toAsset = init && init.to ? init.to : null;
     var toAddr = toAsset && toAsset.address ? String(toAsset.address) : "";
     var toChain = toAsset && toAsset.chainId ? String(toAsset.chainId) : "";
+    var fromChain = fromAsset && fromAsset.chainId ? String(fromAsset.chainId) : "";
     var activeKey = "";
+    var fallbackKey = "";
     for (var k in ASSET_PRESETS) {
       if (Object.prototype.hasOwnProperty.call(ASSET_PRESETS, k)) {
         if (ASSET_PRESETS[k].toToken.toLowerCase() === toAddr.toLowerCase()) {
-          activeKey = k;
-          break;
+          if (fromChain && String(ASSET_PRESETS[k].fromChain) === fromChain) {
+            activeKey = k;
+            break;
+          }
+          if (!fallbackKey) fallbackKey = k;
         }
       }
     }
+    if (!activeKey) activeKey = fallbackKey;
     var buttons = bar.children || [];
     for (var i = 0; i < buttons.length; i++) {
       var btn = buttons[i];

@@ -8,6 +8,8 @@
     base: "8453",
     optimism: "10",
     polygon: "137",
+    bnb: "56",
+    bsc: "56",
     solana: "solana-mainnet-beta",
     sol: "solana-mainnet-beta",
     "solana-mainnet-beta": "solana-mainnet-beta"
@@ -32,6 +34,9 @@
       // Polygon's native asset is POL. Squid lists ETH on Polygon as WETH.
       "137": "0x7ceb23fd6bc0add59e62ac25578270cff1b9f619"
     },
+    bnb: {
+      "56": NATIVE_ETH
+    },
     sol: {
       "solana-mainnet-beta": NATIVE_ETH
     },
@@ -41,6 +46,7 @@
       "8453": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
       "10": "0x0b2c639c533813f4aa9d7837caf62653d097ff85",
       "137": "0x3c499c542cef5e3811e1192ce70d8cc03d5c3359",
+      "56": "0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d",
       "solana-mainnet-beta": SOLANA_USDC
     }
   };
@@ -131,17 +137,20 @@
 
   // Compact startapp: 8453-USDC-42161-ETH-100 (dot in amount becomes p). Stays under Telegram's 64-char limit.
   var COMPACT = /^(\d{1,9})-([A-Za-z][A-Za-z0-9]{1,9})-(\d{1,9})-([A-Za-z][A-Za-z0-9]{1,9})-([0-9]+(?:p[0-9]+)?)$/;
-  var COMPACT_USDC_SOURCES = { b: "8453", a: "42161", e: "1", s: "solana-mainnet-beta" };
+  var COMPACT_USDC_SOURCES = { b: "8453", a: "42161", e: "1", s: "solana-mainnet-beta", n: "56" };
   var COMPACT_SOURCE_BY_CHAIN = {
     "8453": "b",
     "42161": "a",
     "1": "e",
+    "56": "n",
+    bnb: "n",
+    bsc: "n",
     "solana-mainnet-beta": "s",
     solana: "s",
     sol: "s"
   };
-  var COMPACT_EVM_LISTING = /^le-([baes])-([1-9]\d{0,9})-([A-Za-z0-9_-]{27})-([0-9]+(?:p[0-9]+)?)$/;
-  var COMPACT_SOL_LISTING = /^ls-([baes])-(SOL|[1-9A-HJ-NP-Za-km-z]{32,44})-([0-9]+(?:p[0-9]+)?)$/;
+  var COMPACT_EVM_LISTING = /^le-([baesn])-([1-9]\d{0,9})-([A-Za-z0-9_-]{27})-([0-9]+(?:p[0-9]+)?)$/;
+  var COMPACT_SOL_LISTING = /^ls-([baesn])-(SOL|[1-9A-HJ-NP-Za-km-z]{32,44})-([0-9]+(?:p[0-9]+)?)$/;
 
   function decodeAddressBytesHex(b64url) {
     if (!/^[A-Za-z0-9_-]{27}$/.test(b64url)) return "";
@@ -290,9 +299,9 @@
     }
 
     if (!/^0x[0-9a-f]{40}$/.test(tokenLower)) return null;
-    var symbols = ["eth", "usdc"];
+    var symbols = ["eth", "bnb", "usdc"];
     for (var i = 0; i < symbols.length; i++) {
-      var canonical = TOKEN_ADDRESSES[symbols[i]][chainId];
+      var canonical = TOKEN_ADDRESSES[symbols[i]] && TOKEN_ADDRESSES[symbols[i]][chainId];
       if (canonical === tokenLower) {
         return { address: canonical, chainId: chainId };
       }
