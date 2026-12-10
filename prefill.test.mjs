@@ -1703,3 +1703,76 @@ test("BNB Chain (56 / bnb / bsc) USDC and BNB prefill routes and compact le-n st
   assert.ok(compactToken.length <= 64);
   assert.deepEqual(resolve("", compactToken), bnbUsdcToVirtual);
 });
+
+test("sticky top OKX and MetaMask deep links preserve startParam prefill, strip tgWebAppData, and show in mobile in-app browsers", () => {
+  const css = readFileSync(new URL("./page.css", import.meta.url), "utf8");
+  assert.match(css, /\.card-primary\s*\{[\s\S]*position:\s*sticky[\s\S]*z-index:\s*30/);
+
+  // 1) Telegram Mini App with non-empty tgWebApp* search + amount preset override preserves startParam and strips tgWebAppData
+  const env = loadPage({ platform: "ios", forbidOpen: true });
+  const stepNote = env.document.createElement("p");
+  stepNote.id = "wallet-step-note";
+  const bar = env.document.createElement("div");
+  bar.id = "amount-presets";
+  bar.hidden = true;
+  const b1 = env.document.createElement("button");
+  const b2 = env.document.createElement("button");
+  const b3 = env.document.createElement("button");
+  bar.appendChild(b1);
+  bar.appendChild(b2);
+  bar.appendChild(b3);
+
+  const compactBnbVirtual = encodeListingStartApp(
+    "56",
+    "8453",
+    "0x0b3e328455c4059EEb9e3f84b5543F74E24e7E1b",
+    "5"
+  );
+  env.window.location.search =
+    "?tgWebAppPlatform=ios&tgWebAppVersion=8.0&tgWebAppData=query_id%3Dsecret_user_token";
+  env.window.__coineasyBoot = {
+    config: {
+      initialAssets: {
+        from: { address: "0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d", chainId: "56" },
+        to: { address: "0x0b3e328455c4059eeb9e3f84b5543f74e24e7e1b", chainId: "8453" },
+      },
+    },
+    amount: "5",
+    startParam: compactBnbVirtual,
+  };
+
+  env.listeners.DOMContentLoaded();
+  assert.equal(env.primary.hidden, false);
+  assert.match(stepNote.textContent, /BNB Chain → Base \(\$5\).*OKX · MetaMask/);
+
+  // User taps $20 chip, then taps OKX and MetaMask
+  env.listeners.click({
+    preventDefault() {},
+    target: { closest: (sel) => (sel === "[data-amount-preset]" ? b2 : null) },
+  });
+  assert.match(stepNote.textContent, /BNB Chain → Base \(\$20\)/);
+
+  env.clickPrimary("okx");
+  env.clickPrimary("metamask");
+  assert.equal(env.opened.length, 2);
+  const okxOpened = env.opened[0].url;
+  const mmOpened = env.opened[1].url;
+  assert.equal(okxOpened.includes("secret_user_token"), false);
+  assert.equal(mmOpened.includes("secret_user_token"), false);
+  const mmInnerUrl = "https://" + mmOpened.replace(/^https:\/\/metamask\.app\.link\/dapp\//, "");
+  const mmSearch = new URL(mmInnerUrl).search;
+  assert.deepEqual(resolve(mmSearch, ""), {
+    from: { address: "0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d", chainId: "56" },
+    to: { address: "0x0b3e328455c4059eeb9e3f84b5543f74e24e7e1b", chainId: "8453" },
+    amount: "20",
+  });
+
+  // 2) Non-wallet mobile in-app WebView (e.g. KAKAOTALK / Android / iPhone) shows top OKX/MetaMask bar even without narrow matchMedia
+  const inAppEnv = loadPage({ platform: "unknown", mobileWidth: false });
+  inAppEnv.window.navigator = {
+    userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 KAKAOTALK/10.8.0",
+  };
+  inAppEnv.listeners.DOMContentLoaded();
+  assert.equal(inAppEnv.primary.hidden, false);
+  assert.equal(inAppEnv.help.hidden, true);
+});
