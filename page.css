@@ -122,10 +122,21 @@ a { color: inherit; }
 .swap-quest-btn-sub { text-align: center; text-decoration: none; font-size: 13px; padding: 10px 8px; }
 .asset-route[hidden], .asset-dyor-links[hidden], .dyor-link[hidden], .asset-news[hidden], .dyor-note[hidden] { display: none !important; }
 
-/* One-tap: one big wallet button, the rest as a compact pair. Swap widget sits right under the amount chips. */
+/* One-tap: sticky top wallet bar for mobile/in-app browsers so OKX & MetaMask stay pinned while scrolling. */
 .wallet-links-primary { grid-template-columns: 1fr 1fr; gap: 8px; }
 .wallet-links-primary .pill-primary { grid-column: 1 / -1; }
 .wallet-links-primary .pill-white { font-size: 14px; padding: 13px 10px; }
-.card-primary { padding: 14px 16px; }
+.wallet-links-primary .pill-metamask-top { box-shadow: inset 0 0 0 1.5px var(--squid-lavender); font-weight: 700; }
+.card-primary {
+  position: sticky;
+  top: calc(env(safe-area-inset-top, 0px) + 6px);
+  z-index: 30;
+  padding: 14px 16px;
+  background: rgba(14, 14, 14, 0.95);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.68), inset 0 0 0 1px rgba(230, 250, 54, 0.32);
+}
+.card-primary[hidden] { display: none !important; }
 .amount-presets { margin: 8px auto 10px; }
 .asset-spotlight { margin-top: 12px; }

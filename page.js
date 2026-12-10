@@ -49,21 +49,31 @@
     return f === "solana-mainnet-beta" || t === "solana-mainnet-beta";
   }
 
+  function hasMobileUserAgent() {
+    var nav = window.navigator;
+    var ua = nav && nav.userAgent ? String(nav.userAgent) : "";
+    if (!ua) return false;
+    return /Android|iPhone|iPad|iPod|IEMobile|Opera Mini|Mobile|KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\/|Twitter/i.test(ua);
+  }
+
   function isMobileUi() {
     var tg = getTg();
     if (tg) {
       var platform = String(tg.platform || "").toLowerCase();
       if (platform === "ios" || platform === "android") return true;
-      if (
-        platform === "tdesktop" ||
-        platform === "macos" ||
-        platform === "linux" ||
-        platform === "web" ||
-        platform === "weba"
-      ) {
+      if (platform === "tdesktop" || platform === "macos" || platform === "linux") {
         return false;
       }
+      if (platform === "web" || platform === "weba" || platform === "webk") {
+        if (hasMobileUserAgent()) return true;
+        try {
+          return !!(window.matchMedia && window.matchMedia("(max-width: 640px)").matches);
+        } catch (e0) {
+          return false;
+        }
+      }
     }
+    if (hasMobileUserAgent()) return true;
     try {
       return !!(window.matchMedia && window.matchMedia("(max-width: 640px)").matches);
     } catch (e) {
@@ -75,6 +85,23 @@
     var s = String(addr || "").trim();
     if (s.length <= 12) return s;
     return s.slice(0, 6) + "…" + s.slice(-4);
+  }
+
+  function activeRouteStepNote(sol) {
+    if (sol) {
+      return "솔라나는 지갑 앱에서 열어야 연결돼요. 아래 Phantom 버튼 한 번이면 끝나요.";
+    }
+    var boot = window.__coineasyBoot;
+    var init = boot && boot.config && boot.config.initialAssets ? boot.config.initialAssets : null;
+    if (init && init.from && init.to && init.from.chainId && init.to.chainId) {
+      var amt = String(amountOverride || (boot && boot.amount) || "").trim();
+      var amtLabel = amt ? (" ($" + amt + ")") : "";
+      if (init.from.address && ETH_ADDRESSES[String(init.from.address).toLowerCase()] && amt) {
+        amtLabel = " (" + amt + ")";
+      }
+      return "선택한 " + chainLabel(init.from.chainId) + " → " + chainLabel(init.to.chainId) + amtLabel + " 조건 그대로 OKX · MetaMask에서 바로 열려요.";
+    }
+    return "쓰는 지갑 버튼 한 번이면 종목·수량 그대로 지갑에서 열려요.";
   }
 
   function applyWalletLayout() {
@@ -108,9 +135,7 @@
       }
     }
     if (stepNote) {
-      stepNote.textContent = sol
-        ? "솔라나는 지갑 앱에서 열어야 연결돼요. 아래 Phantom 버튼 한 번이면 끝나요."
-        : "쓰는 지갑 버튼 한 번이면 종목·수량 그대로 지갑에서 열려요.";
+      stepNote.textContent = activeRouteStepNote(sol);
     }
     if (primaryPhantom) primaryPhantom.hidden = !sol;
     if (primarySolflare) primarySolflare.hidden = !sol;
@@ -131,6 +156,57 @@
   };
   var amountOverride = "";
 
+  var TG_CHROME_PARAMS = [
+    "tgWebAppData",
+    "tgWebAppVersion",
+    "tgWebAppPlatform",
+    "tgWebAppThemeParams",
+    "tgWebAppBotInline",
+    "tgWebAppDefaultColors"
+  ];
+
+  function ensurePrefillInSearch(rawSearch, boot) {
+    var cleanRaw = String(rawSearch || "");
+    var params = new URLSearchParams(cleanRaw.replace(/^\?/, ""));
+    var removedChrome = false;
+    for (var i = 0; i < TG_CHROME_PARAMS.length; i++) {
+      if (params.has(TG_CHROME_PARAMS[i])) {
+        params.delete(TG_CHROME_PARAMS[i]);
+        removedChrome = true;
+      }
+    }
+    var hasRoute = !!(
+      params.get("fromChain") ||
+      params.get("from_chain") ||
+      params.get("tgWebAppStartParam") ||
+      params.get("startapp")
+    );
+    if (!hasRoute && boot) {
+      if (boot.startParam) {
+        params.set("tgWebAppStartParam", String(boot.startParam));
+        var strWithStart = params.toString();
+        return strWithStart ? "?" + strWithStart : "";
+      }
+      var init = boot.config && boot.config.initialAssets ? boot.config.initialAssets : null;
+      if (init && init.from && init.to && init.from.chainId && init.from.address && init.to.chainId && init.to.address) {
+        params.set("fromChain", String(init.from.chainId));
+        params.set("fromToken", String(init.from.address));
+        params.set("toChain", String(init.to.chainId));
+        params.set("toToken", String(init.to.address));
+        var bootAmt = String(amountOverride || boot.amount || "").trim();
+        if (bootAmt && !params.get("amount") && !params.get("fromAmount") && !params.get("from_amount")) {
+          params.set("amount", bootAmt);
+        }
+        return "?" + params.toString();
+      }
+    }
+    if (removedChrome) {
+      var strCleaned = params.toString();
+      return strCleaned ? "?" + strCleaned : "";
+    }
+    return cleanRaw;
+  }
+
   function withAmountInSearch(search, amount) {
     var params = new URLSearchParams(String(search || "").replace(/^\?/, ""));
     params.delete("fromAmount");
@@ -141,11 +217,8 @@
 
   function swapUrl() {
     var loc = window.location;
-    var search = loc.search || "";
     var boot = window.__coineasyBoot;
-    if (!search && boot && boot.startParam) {
-      search = "?tgWebAppStartParam=" + encodeURIComponent(boot.startParam);
-    }
+    var search = ensurePrefillInSearch(loc.search || "", boot);
     if (amountOverride) {
       search = withAmountInSearch(search, amountOverride);
     }
@@ -192,11 +265,13 @@
     }
     try {
       if (window.history && typeof window.history.replaceState === "function" && window.location) {
-        var nextSearch = withAmountInSearch(window.location.search || "", clean);
+        var baseSearch = ensurePrefillInSearch(window.location.search || "", window.__coineasyBoot);
+        var nextSearch = withAmountInSearch(baseSearch, clean);
         window.history.replaceState(null, "", (window.location.pathname || "/") + nextSearch);
       }
     } catch (e2) {}
     syncAmountPresets();
+    applyWalletLayout();
   }
 
   var ASSET_PRESETS = {
