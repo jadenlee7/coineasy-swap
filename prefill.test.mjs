@@ -1776,3 +1776,54 @@ test("sticky top OKX and MetaMask deep links preserve startParam prefill, strip 
   assert.equal(inAppEnv.primary.hidden, false);
   assert.equal(inAppEnv.help.hidden, true);
 });
+
+test("?asset=<preset> shortcuts resolve allowlisted tokenized stocks, Base->Arb $2 mission, and Base->$ANT cross-chain routes", () => {
+  assert.deepEqual(resolve("?asset=nvdax"), {
+    from: { address: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", chainId: "solana-mainnet-beta" },
+    to: { address: "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh", chainId: "solana-mainnet-beta" },
+    amount: "5",
+  });
+  assert.deepEqual(resolve("?asset=base_arb"), {
+    from: { address: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", chainId: "8453" },
+    to: { address: "0xaf88d065e77c8cc2239327c5edb3a432268e5831", chainId: "42161" },
+    amount: "2",
+  });
+  assert.deepEqual(resolve("?asset=base_ant&amount=10"), {
+    from: { address: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", chainId: "8453" },
+    to: { address: "ANTBTZQ1EUuTxUs3tfeampxdqTWPHmwyJmcWj4xoAyNe", chainId: "solana-mainnet-beta" },
+    amount: "10",
+  });
+  assert.deepEqual(resolve("?asset=base_nvdax"), {
+    from: { address: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", chainId: "8453" },
+    to: { address: "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh", chainId: "solana-mainnet-beta" },
+    amount: "5",
+  });
+  // Unknown asset or malformed partial explicit params must still return null
+  assert.equal(resolve("?asset=not_real"), null);
+  assert.equal(resolve("?fromChain=Base&asset=nvdax"), null);
+});
+
+test("wallet provider eth_sendTransaction passively captures same-chain EVM swap txHash for 1-tap bot verification", async () => {
+  const sentTx = "0xabcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789";
+  const fakeEthereum = {
+    async request(args) {
+      if (args && args.method === "eth_sendTransaction") return sentTx;
+      return [];
+    },
+  };
+  const env = loadPage({ platform: "unknown", ethereum: fakeEthereum, forbidOpen: true });
+  const verifyBtn = env.document.createElement("a");
+  verifyBtn.id = "btn-bot-verify";
+  verifyBtn.href = "https://t.me/Squid_quiz_bot?start=verify";
+  verifyBtn.setAttribute("data-tg-bot", "https://t.me/Squid_quiz_bot?start=verify");
+  verifyBtn.setAttribute("data-bot-action", "verify");
+
+  await env.window.ethereum.request({ method: "eth_sendTransaction", params: [{}] });
+  await new Promise((r) => setTimeout(r, 5));
+
+  const startParam = new URL(verifyBtn.href).searchParams.get("start");
+  assert.ok(startParam && startParam.startsWith("vtxe_"));
+  const decoded = "0x" + Buffer.from(startParam.slice(5), "base64url").toString("hex");
+  assert.equal(decoded, sentTx);
+  assert.match(verifyBtn.textContent, /방금 한 스왑 감지됨/);
+});

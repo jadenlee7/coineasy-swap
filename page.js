@@ -238,8 +238,8 @@
     }
     var isEth = !!(fromAsset.address && ETH_ADDRESSES[String(fromAsset.address).toLowerCase()]);
     var specs = isEth
-      ? [["0.01", "0.01 ETH"], ["0.05", "0.05 ETH"], ["0.1", "0.1 ETH"]]
-      : [["5", "$5"], ["20", "$20"], ["100", "$100"]];
+      ? [["0.01", "0.01 ETH"], ["0.05", "0.05 ETH"], ["0.1", "0.1 ETH"], ["0.005", "0.005 ETH"]]
+      : [["5", "$5"], ["20", "$20"], ["100", "$100"], ["2", "$2 첫스왑"]];
     var current = String(amountOverride || (boot && boot.amount) || "");
     var buttons = bar.children || [];
     for (var i = 0; i < buttons.length && i < specs.length; i++) {
@@ -382,6 +382,34 @@
       tip: "인사이트: 게시물 자체가 거래 가능한 온체인 미디어 프로토콜 Zora의 생태계 토큰이에요. DYOR 체크: 유통 물량 언락 일정과 프로토콜 수수료 지표를 확인하세요.",
       researchUrl: "https://www.coingecko.com/en/coins/zora",
       researchLabel: "CoinGecko 리서치"
+    },
+    base_arb: {
+      fromChain: "8453",
+      toChain: "42161",
+      toToken: "0xaf88d065e77c8cc2239327c5edb3a432268e5831",
+      defaultAmount: "2",
+      route: "추천 루트: Base USDC → Arbitrum USDC ($2~) · 0x 지갑 원탭 자동 인증 1순위",
+      tip: "인사이트: 등록한 0x 개인 지갑에서 가장 빠르고 저렴하게 첫 스왑 미션(+50 XP & 리워드 출금 해금)을 달성할 수 있는 대표 크로스체인 루트예요.",
+      researchUrl: "https://scan.squidrouter.com/",
+      researchLabel: "Squid 스캔"
+    },
+    base_ant: {
+      fromChain: "8453",
+      toChain: "solana-mainnet-beta",
+      toToken: "ANTBTZQ1EUuTxUs3tfeampxdqTWPHmwyJmcWj4xoAyNe",
+      route: "추천 루트: Base USDC → Solana $ANT · 0x 지갑 출발 크로스체인 직결",
+      tip: "인사이트: 등록한 0x 지갑(Base USDC)으로 서명하고 도착 솔라나 지갑으로 Anthropic($ANT)을 바로 받는 크로스체인 루트예요. 0x 첫 스왑 자동 인증까지 한 번에 인정돼요.",
+      researchUrl: "https://www.sunrise.xyz/",
+      researchLabel: "Sunrise 공식"
+    },
+    base_nvdax: {
+      fromChain: "8453",
+      toChain: "solana-mainnet-beta",
+      toToken: "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh",
+      route: "추천 루트: Base USDC → Solana $NVDAx · 0x 지갑 출발 크로스체인 직결",
+      tip: "인사이트: 등록한 0x 지갑(Base USDC)에서 별도 브릿지 없이 NVIDIA 토큰화 주식($NVDAx)으로 바로 건너가는 크로스체인 루트예요. 0x 첫 스왑 자동 인증까지 한 번에 인정돼요.",
+      researchUrl: "https://xstocks.fi/",
+      researchLabel: "xStocks 공시"
     }
   };
 
@@ -443,6 +471,8 @@
 
   var NEWS_QUERIES = {
     bnb_virtual: '"Virtuals Protocol" VIRTUAL',
+    base_ant: '("안트로픽" OR "Anthropic") AI',
+    base_nvdax: '("엔비디아" OR "NVIDIA") NVDA',
     ant: '("안트로픽" OR "Anthropic") AI',
     nvdax: '("엔비디아" OR "NVIDIA") NVDA',
     tslax: '("테슬라" OR "Tesla") TSLA',
@@ -453,6 +483,11 @@
     pengu: '("Pudgy Penguins" OR "PENGU")',
     virtual: '"Virtuals Protocol" VIRTUAL',
     zora: '"Zora" Base crypto'
+  };
+  var NEWS_ASSET_ALIAS = {
+    base_ant: "ant",
+    base_nvdax: "nvdax",
+    bnb_virtual: "virtual"
   };
   var lastNewsRequestKey = "";
 
@@ -601,9 +636,10 @@
     list.appendChild(fallbackLi);
 
     if (typeof window.fetch !== "function") return;
+    var newsAssetKey = activeKey ? (NEWS_ASSET_ALIAS[activeKey] || activeKey) : "";
     var apiUrl = newsEndpointBase() + "/api/news?" + (
-      activeKey
-        ? ("asset=" + encodeURIComponent(activeKey))
+      newsAssetKey
+        ? ("asset=" + encodeURIComponent(newsAssetKey))
         : ("q=" + encodeURIComponent(chainLabel(toChain) + " " + String(toAddr).slice(0, 10)))
     );
     try {
@@ -750,9 +786,10 @@
     if (!Object.prototype.hasOwnProperty.call(ASSET_PRESETS, cleanKey)) return;
     var spec = ASSET_PRESETS[cleanKey];
     var boot = window.__coineasyBoot;
-    var amt = String(amountOverride || (boot && boot.amount) || "5");
-    if (!/^(?:0|[1-9]\d{0,8})(?:\.\d{1,18})?$/.test(amt) || amt === "0.01" || amt === "0.05" || amt === "0.1") {
-      amt = "5";
+    var fallbackAmt = spec.defaultAmount || "5";
+    var amt = String(amountOverride || (boot && boot.amount) || fallbackAmt);
+    if (!/^(?:0|[1-9]\d{0,8})(?:\.\d{1,18})?$/.test(amt) || amt === "0.01" || amt === "0.05" || amt === "0.1" || amt === "0.005") {
+      amt = fallbackAmt;
     }
     var params = new URLSearchParams();
     params.set("fromChain", spec.fromChain);
@@ -1312,6 +1349,29 @@
       window.XMLHttpRequest.prototype.open = wrappedXhrOpen;
     }
   }
+
+  function wrapProviderTxCapture(provider) {
+    if (!provider || typeof provider.request !== "function" || provider.__coineasyTxWrapped) return;
+    var origReq = provider.request;
+    provider.request = function (args) {
+      var method = args && typeof args === "object" ? String(args.method || "") : "";
+      var res = origReq.apply(this, arguments);
+      if (method === "eth_sendTransaction" && res && typeof res.then === "function") {
+        res.then(function (txHash) {
+          if (typeof txHash === "string" && EVM_TX_RE.test(txHash.trim())) {
+            onDetectedSwapTx(txHash.trim(), false);
+          }
+        }).catch(function () {});
+      }
+      return res;
+    };
+    provider.__coineasyTxWrapped = true;
+  }
+
+  try {
+    if (window.ethereum) wrapProviderTxCapture(window.ethereum);
+    if (window.okxwallet) wrapProviderTxCapture(window.okxwallet);
+  } catch (eProv) {}
 
   window.__coineasyEncodeEvmTxStart = encodeEvmTxStartParam;
   window.__coineasyOnSwapTx = onDetectedSwapTx;

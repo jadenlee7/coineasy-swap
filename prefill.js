@@ -82,7 +82,26 @@
   // The easyfarm quote button uses `amount` (human units, e.g. 12.5).
   // fromAmount / from_amount match Squid's route field name for the same value.
   var AMOUNT_KEYS = ["amount", "fromAmount", "from_amount"];
+  var ASSET_KEYS = ["asset"];
   var START_KEYS = ["tgWebAppStartParam", "startapp"];
+
+  var ASSET_SHORTCUTS = {
+    base_arb: { fromChain: "8453", fromToken: "usdc", toChain: "42161", toToken: "usdc", amount: "2" },
+    bnb_base: { fromChain: "56", fromToken: "usdc", toChain: "8453", toToken: "usdc", amount: "5" },
+    bnb_virtual: { fromChain: "56", fromToken: "usdc", toChain: "8453", toToken: "0x0b3e328455c4059eeb9e3f84b5543f74e24e7e1b", amount: "5" },
+    base_ant: { fromChain: "8453", fromToken: "usdc", toChain: "solana-mainnet-beta", toToken: "ANTBTZQ1EUuTxUs3tfeampxdqTWPHmwyJmcWj4xoAyNe", amount: "5" },
+    base_nvdax: { fromChain: "8453", fromToken: "usdc", toChain: "solana-mainnet-beta", toToken: "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh", amount: "5" },
+    ant: { fromChain: "solana-mainnet-beta", fromToken: "usdc", toChain: "solana-mainnet-beta", toToken: "ANTBTZQ1EUuTxUs3tfeampxdqTWPHmwyJmcWj4xoAyNe", amount: "5" },
+    nvdax: { fromChain: "solana-mainnet-beta", fromToken: "usdc", toChain: "solana-mainnet-beta", toToken: "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh", amount: "5" },
+    tslax: { fromChain: "solana-mainnet-beta", fromToken: "usdc", toChain: "solana-mainnet-beta", toToken: "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB", amount: "5" },
+    spyx: { fromChain: "solana-mainnet-beta", fromToken: "usdc", toChain: "solana-mainnet-beta", toToken: "XsoCS1TfEyfFhfvj8EtZ528L3CaKBDBRqRapnBbDF2W", amount: "5" },
+    openai: { fromChain: "solana-mainnet-beta", fromToken: "usdc", toChain: "solana-mainnet-beta", toToken: "PreweJYECqtQwBtpxHL171nL2K6umo692gTm7Q3rpgF", amount: "5" },
+    spcxc: { fromChain: "8453", fromToken: "usdc", toChain: "8453", toToken: "0xb2000000000000000000007b9fcbd005511acbd5", amount: "5" },
+    vvv: { fromChain: "8453", fromToken: "usdc", toChain: "8453", toToken: "0xacfe6019ed1a7dc6f7b508c02d1b04ec88cc21bf", amount: "5" },
+    pengu: { fromChain: "solana-mainnet-beta", fromToken: "usdc", toChain: "solana-mainnet-beta", toToken: "2zMMhcVQEXDtdE6vsFS7S7D5oUodfJHE8vd1gnBouauv", amount: "5" },
+    virtual: { fromChain: "8453", fromToken: "usdc", toChain: "8453", toToken: "0x0b3e328455c4059eeb9e3f84b5543f74e24e7e1b", amount: "5" },
+    zora: { fromChain: "8453", fromToken: "usdc", toChain: "8453", toToken: "0x1111111111166b7fe7bd91427724b487980afc69", amount: "5" }
+  };
 
   function firstRaw(params, names) {
     for (var i = 0; i < names.length; i++) {
@@ -122,7 +141,7 @@
       var obj = JSON.parse(text);
       if (!obj || typeof obj !== "object") return "";
       var params = new URLSearchParams();
-      var keys = CHAIN_KEYS.concat(TO_CHAIN_KEYS, TOKEN_KEYS, TO_TOKEN_KEYS, AMOUNT_KEYS);
+      var keys = CHAIN_KEYS.concat(TO_CHAIN_KEYS, TOKEN_KEYS, TO_TOKEN_KEYS, AMOUNT_KEYS, ASSET_KEYS);
       for (var i = 0; i < keys.length; i++) {
         var key = keys[i];
         if (obj[key] != null && String(obj[key]).trim() !== "") {
@@ -406,17 +425,26 @@
     var params = new URLSearchParams(String(search || "").replace(/^\?/, ""));
     var embedded = decodeStartParam(startParam || firstRaw(params, START_KEYS));
     var fallback = new URLSearchParams(embedded);
-    var fromAsset = resolveAllowlistedAsset(
-      pick(params, fallback, CHAIN_KEYS, true),
-      pick(params, fallback, TOKEN_KEYS, true)
-    );
-    var toAsset = resolveDestinationAsset(
-      pick(params, fallback, TO_CHAIN_KEYS, false),
-      pick(params, fallback, TO_TOKEN_KEYS, false)
-    );
+    var rawFromChain = pick(params, fallback, CHAIN_KEYS, true);
+    var rawFromToken = pick(params, fallback, TOKEN_KEYS, true);
+    var rawToChain = pick(params, fallback, TO_CHAIN_KEYS, false);
+    var rawToToken = pick(params, fallback, TO_TOKEN_KEYS, false);
+    var fromAsset = resolveAllowlistedAsset(rawFromChain, rawFromToken);
+    var toAsset = resolveDestinationAsset(rawToChain, rawToToken);
+    var defaultAmount = "";
+    if ((!fromAsset || !toAsset) && !rawFromChain && !rawFromToken && !rawToChain && !rawToToken) {
+      var assetKey = pick(params, fallback, ASSET_KEYS, true);
+      var shortcut = assetKey && hasOwn(ASSET_SHORTCUTS, assetKey) ? ASSET_SHORTCUTS[assetKey] : null;
+      if (shortcut) {
+        fromAsset = resolveAllowlistedAsset(shortcut.fromChain, shortcut.fromToken);
+        toAsset = resolveDestinationAsset(shortcut.toChain, shortcut.toToken);
+        defaultAmount = shortcut.amount || "";
+      }
+    }
     if (!fromAsset || !toAsset) return null;
     var result = { from: fromAsset, to: toAsset };
-    var amount = normalizeAmount(pick(params, fallback, AMOUNT_KEYS, false));
+    var rawAmount = pick(params, fallback, AMOUNT_KEYS, false);
+    var amount = rawAmount ? normalizeAmount(rawAmount) : normalizeAmount(defaultAmount);
     if (amount) result.amount = amount;
     return result;
   }
