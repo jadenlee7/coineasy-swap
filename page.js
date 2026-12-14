@@ -785,9 +785,8 @@
     var cleanKey = String(key || "").trim().toLowerCase();
     if (!Object.prototype.hasOwnProperty.call(ASSET_PRESETS, cleanKey)) return;
     var spec = ASSET_PRESETS[cleanKey];
-    var boot = window.__coineasyBoot;
     var fallbackAmt = spec.defaultAmount || "5";
-    var amt = String(amountOverride || (boot && boot.amount) || fallbackAmt);
+    var amt = String(amountOverride || fallbackAmt);
     if (!/^(?:0|[1-9]\d{0,8})(?:\.\d{1,18})?$/.test(amt) || amt === "0.01" || amt === "0.05" || amt === "0.1" || amt === "0.005") {
       amt = fallbackAmt;
     }
