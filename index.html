@@ -7,6 +7,7 @@
   <title>CoinEasy x Squid 스왑</title>
   <link rel="icon" href="squid-logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="page.css">
+  <link rel="preload" href="squid-mount.js" as="script">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
@@ -46,6 +47,7 @@
     <button type="button" class="pill pill-chip" data-amount-preset="5">$5</button>
     <button type="button" class="pill pill-chip" data-amount-preset="20">$20</button>
     <button type="button" class="pill pill-chip" data-amount-preset="100">$100</button>
+    <button type="button" class="pill pill-chip" data-amount-preset="2">$2 첫스왑</button>
   </div>
 
   <main id="squid-root" class="widget"></main>
@@ -65,6 +67,9 @@
       <span class="asset-spotlight-sub">탭하면 최적 루트 + 인사이트 · DYOR 링크가 열려요</span>
     </div>
     <div class="asset-chips" id="asset-presets">
+      <button type="button" class="pill pill-asset" data-asset-preset="base_arb">Base → Arb 첫스왑</button>
+      <button type="button" class="pill pill-asset" data-asset-preset="base_ant">Base → $ANT 직결</button>
+      <button type="button" class="pill pill-asset" data-asset-preset="base_nvdax">Base → $NVDAx 직결</button>
       <button type="button" class="pill pill-asset" data-asset-preset="bnb_base">BNB → Base 브릿지</button>
       <button type="button" class="pill pill-asset" data-asset-preset="bnb_virtual">BNB → $VIRTUAL</button>
       <button type="button" class="pill pill-asset" data-asset-preset="ant">안트로픽 $ANT</button>

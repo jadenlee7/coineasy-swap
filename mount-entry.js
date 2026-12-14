@@ -177,6 +177,34 @@ try {
   }
 } catch (err2) {}
 
+// Bridge same-chain & cross-chain swap tx hashes from Squid transaction store
+try {
+  if (useTransactionStore && typeof useTransactionStore.subscribe === "function") {
+    var lastStoreTx = "";
+    useTransactionStore.subscribe(function (state) {
+      if (!state || typeof window.__coineasyOnSwapTx !== "function") return;
+      var txObj = state.transaction || state.currentTransaction || state.lastTransaction || null;
+      var candidates = [
+        state.txHash,
+        state.sourceTxHash,
+        state.transactionId,
+        txObj && txObj.txHash,
+        txObj && txObj.sourceTxHash,
+        txObj && txObj.transactionId,
+        txObj && txObj.hash
+      ];
+      for (var i = 0; i < candidates.length; i++) {
+        var cand = typeof candidates[i] === "string" ? candidates[i].trim() : "";
+        if (cand && cand !== lastStoreTx && (/^0x[0-9a-fA-F]{64}$/.test(cand) || /^[1-9A-HJ-NP-Za-km-z]{64,96}$/.test(cand))) {
+          lastStoreTx = cand;
+          try { window.__coineasyOnSwapTx(cand, false); } catch (e3) {}
+          break;
+        }
+      }
+    });
+  }
+} catch (err3) {}
+
 async function bootWidget() {
   var boot = readBoot();
   var root = document.getElementById("squid-root");

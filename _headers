@@ -1,0 +1,8 @@
+/squid-mount.js
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+
+/qrcode-lite.js
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/squid-logo.svg
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800

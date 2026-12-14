@@ -33,8 +33,25 @@ a { color: inherit; }
 .squid-badge { display: inline-flex; align-items: center; justify-content: center; padding: 5px 10px; border-radius: 999px; background: #141414; color: var(--squid-lavender); font-size: 11px; font-weight: 600; line-height: 1; box-shadow: inset 0 0 0 1px #2B2B2B; }
 
 .notice { max-width: 480px; margin: 0 auto 8px; color: var(--squid-grey); font-size: 12px; line-height: 1.45; font-weight: 400; word-break: keep-all; }
-.widget { display: flex; justify-content: center; width: 100%; max-width: 480px; margin: 0 auto; min-height: 640px; }
-.widget:empty::before { content: "불러오는 중"; color: #6B6B6B; font-size: 14px; margin-top: 120px; }
+.widget { display: flex; justify-content: center; width: 100%; max-width: 480px; margin: 0 auto; min-height: 520px; }
+.widget:empty::before {
+  content: "Squid 스왑 위젯 준비 중… · 위 지갑 버튼은 기다리지 않고 지금 바로 누를 수 있어요";
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  width: 100%;
+  min-height: 220px;
+  margin-top: 8px;
+  padding: 24px 20px;
+  border-radius: 24px;
+  background: var(--squid-card);
+  box-shadow: inset 0 0 0 1px var(--squid-line);
+  color: var(--squid-grey);
+  font-size: 13px;
+  line-height: 1.5;
+  word-break: keep-all;
+}
 
 .card { max-width: 480px; margin: 14px auto 0; background: var(--squid-card); border-radius: 24px; padding: 18px; box-shadow: inset 0 0 0 1px var(--squid-line); }
 .card h2 { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
