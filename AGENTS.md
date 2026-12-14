@@ -28,6 +28,10 @@ Telegram Mini App (`https://t.me/Squid_quiz_bot/swap`) and web swap UI deployed 
    - **Symptom:** Wallet app shows `"Pairing aborted / Connection request reset"`.
    - **Actual cause:** `@walletconnect/ethereum-provider` subscribes to `ModalCtrl` and calls `this.signer.abortPairingAttempt()` if the modal closes while `!this.signer.session`. Only call `ModalCtrl.close()` inside `useWalletStore.subscribe` after an address is connected (`mount-entry.js`, PR #16).
 
+5. **Pre-filling `Base (8453) -> Solana` cross-chain chips on initial unauthenticated load or relying only on `/v2/status` URL sniffing for same-chain EVM tx capture**
+   - **Symptom:** Unconnected users tapping a `Base -> Solana $NVDAx/$ANT` chip see HTTP `400` (`"Low liquidity, please reduce swap amount"` / `"Swap unavailable"`) from `POST /v2/route` because no Solana recipient pubkey is connected yet; and same-chain EVM swaps (`Base -> Base $VVV/$SPCXc`) never hit `/v2/status`, leaving `#btn-bot-verify` without a `vtxe_` tx hash.
+   - **Validated fix (PR #29 & PR #30 / `7a14b4a`):** Keep top chips on routes that quote HTTP 200 immediately without dual-wallet connection (`Base -> Arb $2`, `Base -> $VVV/$SPCXc`, `Solana -> $ANT/$NVDAx`), reset `applyAssetPreset` to each preset's `defaultAmount` unless `amountOverride` was chosen, and wrap `provider.request({ method: "eth_sendTransaction" })` + `useTransactionStore.subscribe` to capture same-chain EVM `txHash` passively into `vtxe_<43b64>`.
+
 ---
 
 ## ✅ Validated flow
@@ -39,9 +43,10 @@ Telegram Mini App (`https://t.me/Squid_quiz_bot/swap`) and web swap UI deployed 
   3. `mount-entry.js` (`squid-mount.js` bundle) runs `prepareWalletBrowserAutoConnect()`: when opened inside an injected wallet browser (`window.ethereum`, `window.phantom.solana`, `window.okxwallet`) on mobile or with `autoconnect=1`, it requests accounts, seeds `localStorage["squid.wallet.store"]` (`recentConnectorIds`), mounts `<SquidWidget>`, and hides external handoff cards via `useWalletStore.subscribe`.
   4. Inside Telegram or mobile browsers without injected wallets, tapping `#wallet-primary`, Squid's wallet rows, `WalletConnect` (`#coineasy-wc`), or Solana's `[data-coineasy-empty-wallets="1"]` opens official HTTPS Universal Links (`phantom.app/ul/browse/...`, `web3.okx.com/download?deeplink=...`, `metamask.app.link/dapp/...`) synchronously via `Telegram.WebApp.openLink(..., { try_instant_view: false })`.
 - **Key files & build:**
-  - `index.html`, `page.js`, `page.css`, `prefill.js`, `mount-entry.js` → `squid-mount.js` (`cd build && npm install && sh build.sh`), `netlify/edge-functions/news.js`
-  - Unit tests: `node --test prefill.test.mjs` (`59/59` passing)
-- **Concrete verified test cases (2026-12-01, deploy `6b0eed30289831f20e1774bc`):**
+  - `index.html`, `_headers`, `page.js`, `page.css`, `prefill.js`, `mount-entry.js` → `squid-mount.js` (`cd build && npm install && sh build.sh`), `netlify/edge-functions/news.js`, `netlify/edge-functions/funnel.js`
+  - Unit tests: `node --test prefill.test.mjs` (`67/67` passing)
+- **Concrete verified test cases (2026-12-01 deploy `6b0eed30289831f20e1774bc`; 2026-12-14 deploy `6b2037feee031332e01d55e2`):**
+  - `?asset=base_arb` → Preloads `squid-mount.js`, pre-fills Base `2 USDC` → Arbitrum `1.989114 USDC` (`HTTP 200`), highlights `$2 첫스왑` + `Base → Arb 첫스왑`, and tapping `Venice $VVV (0x)` resets to `amount=5` (`5 USDC → 0.2202 VVV`, `HTTP 200`, `Connect` active).
   - Solana `$ANT` (`?fromChain=solana-mainnet-beta&fromToken=USDC&toChain=solana-mainnet-beta&toToken=ANTBTZQ1EUuTxUs3tfeampxdqTWPHmwyJmcWj4xoAyNe&amount=5`) → Live quote `$5.00 → $5.06 ANT`, Anthropic headlines in `#asset-news`, and clicking Squid `Connect` → `Connect` renders `[data-coineasy-empty-wallets="1"]` (`Phantom` · `OKX` · `Solflare`).
   - Base `$VVV` (`?fromChain=8453&fromToken=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913&toChain=8453&toToken=0xacfE6019Ed1A7Dc6f7B508C02d1b04ec88cC21bf&amount=5`) → Live quote `$5.00 → $4.98 VVV`, Venice headlines in `#asset-news` (`netlify-vary: query=asset|q`), and clicking `WalletConnect` pops `#coineasy-wc` (`position: fixed; z-index: 2147483647`) with QR SVG + `autoconnect=1` URL and zero relayer errors.
 
