@@ -40,6 +40,10 @@
     return !!(hasInjectedWallet() && !inTelegram());
   }
 
+  function needsWalletAppHandoff() {
+    return inTelegram() || (isMobileUi() && !hasInjectedWallet());
+  }
+
   function isSolanaSwap() {
     var boot = window.__coineasyBoot;
     var init = boot && boot.config && boot.config.initialAssets ? boot.config.initialAssets : null;
@@ -1376,6 +1380,16 @@
   window.__coineasyOnSwapTx = onDetectedSwapTx;
 
   document.addEventListener("click", function (event) {
+    var squidIncTarget = event.target && event.target.closest ? event.target.closest("[data-squid-inc]") : null;
+    if (squidIncTarget && squidIncTarget.hasAttribute && squidIncTarget.hasAttribute("data-squid-inc")) {
+      var incHref = squidIncTarget.href || "https://www.squid.inc/";
+      event.preventDefault();
+      trackFunnel("squid_inc_click", {
+        wallet: detectedWalletKind()
+      });
+      openHttps(incHref);
+      return;
+    }
     var botTarget = event.target && event.target.closest ? event.target.closest("[data-tg-bot]") : null;
     if (botTarget && botTarget.hasAttribute && botTarget.hasAttribute("data-tg-bot")) {
       var isVerifyBtn = botTarget.getAttribute("data-bot-action") === "verify";
@@ -1610,7 +1624,7 @@
   }
 
   function scanWalletList() {
-    var tgMode = inTelegram();
+    var handoffMode = needsWalletAppHandoff();
     var lists = walletLists();
     for (var i = 0; i < lists.length; i++) {
       var ul = lists[i];
@@ -1620,7 +1634,7 @@
         var row = children[j];
         var title = row.querySelector ? row.querySelector(".tw-text-grey-300") : null;
         var name = walletName((title && title.textContent) || row.textContent);
-        if (tgMode && HIDE_WALLET_NAMES[name]) {
+        if (handoffMode && HIDE_WALLET_NAMES[name]) {
           if (row.style) row.style.display = "none";
           try { if (row.setAttribute) row.setAttribute("data-coineasy-hidden", "1"); } catch (e) {}
         } else {
@@ -1669,7 +1683,7 @@
       showDirectWalletPanel();
       return;
     }
-    if (!inTelegram()) return;
+    if (!needsWalletAppHandoff()) return;
     var dest = INTERCEPT_TO[name];
     if (dest || HIDE_WALLET_NAMES[name]) {
       if (event.preventDefault) event.preventDefault();
