@@ -7,6 +7,8 @@ const SOL_SIG_RE = /^[1-9A-HJ-NP-Za-km-z]{64,96}$/;
 const ALLOWED_POST_HOSTS = new Set([
   "squidkorea.netlify.app",
   "jadenlee7.github.io",
+  "learn.coineasy.xyz",
+  "easyfarm-operator.netlify.app",
 ]);
 const ALLOWED_STAGES = new Set([
   "open",
@@ -15,6 +17,7 @@ const ALLOWED_STAGES = new Set([
   "wc_sheet",
   "wallet_connected",
   "verify_tap",
+  "squid_inc_click",
 ]);
 const ALLOWED_SURFACES = new Set([
   "tg_miniapp",
@@ -125,6 +128,7 @@ function emptyStageCounts() {
     wc_sheet: 0,
     wallet_connected: 0,
     verify_tap: 0,
+    squid_inc_click: 0,
   };
 }
 
@@ -382,6 +386,7 @@ export function createFunnelHandler({ openStore, nowFn } = {}) {
           open_to_tap_pct: roundPct(tapActions, totals.open),
           open_to_connected_pct: roundPct(totals.wallet_connected, totals.open),
           tap_to_connected_pct: roundPct(totals.wallet_connected, tapActions),
+          open_to_squid_inc_pct: roundPct(totals.squid_inc_click, totals.open),
         },
         by_surface: bySurface,
         by_wallet: byWallet,

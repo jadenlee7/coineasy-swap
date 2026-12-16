@@ -1827,3 +1827,118 @@ test("wallet provider eth_sendTransaction passively captures same-chain EVM swap
   assert.equal(decoded, sentTx);
   assert.match(verifyBtn.textContent, /방금 한 스왑 감지됨/);
 });
+
+test("non-Telegram mobile WebViews intercept Squid modal wallet rows directly into wallet app universal links and hide Browser Extension", () => {
+  const extTitle = { textContent: "Browser Extension", parentElement: null };
+  const extRow = {
+    textContent: "Browser Extension",
+    style: { display: "" },
+    attrs: {},
+    querySelector: (sel) => (sel === ".tw-text-grey-300" ? extTitle : null),
+    setAttribute(k, v) { this.attrs[k] = v; },
+    parentElement: null,
+  };
+  extTitle.parentElement = extRow;
+
+  const okxTitle = { textContent: "OKX Wallet", parentElement: null };
+  const okxRow = {
+    textContent: "OKX Wallet",
+    style: { display: "" },
+    attrs: {},
+    titleEl: okxTitle,
+    querySelector: (sel) => (sel === ".tw-text-grey-300" ? okxTitle : null),
+    setAttribute(k, v) { this.attrs[k] = v; },
+    parentElement: null,
+  };
+  okxTitle.parentElement = okxRow;
+
+  const env = loadPage({
+    platform: "unknown",
+    mobileWidth: true,
+    forbidOpen: true,
+    walletRows: [extRow, okxRow],
+    withObserver: true,
+  });
+  assert.equal(extRow.style.display, "none");
+  assert.equal(extRow.attrs["data-coineasy-hidden"], "1");
+
+  const ev = {
+    prevented: false,
+    stopped: false,
+    preventDefault() { this.prevented = true; },
+    stopPropagation() { this.stopped = true; },
+    target: okxTitle,
+  };
+  env.listeners["click.capture"](ev);
+  assert.equal(ev.prevented, true);
+  assert.equal(ev.stopped, true);
+  assert.equal(env.assigned.length, 1);
+  assert.match(env.assigned[0], /^https:\/\/web3\.okx\.com\/download\?deeplink=/);
+});
+
+test("squid.inc early-access passport tracks squid_inc_click and funnel edge accepts learn.coineasy.xyz origin", async () => {
+  const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  assert.match(html, /id="squid-app-passport"/);
+  assert.match(html, /data-squid-inc="miniapp"/);
+  assert.match(html, /https:\/\/t\.me\/Squid_quiz_bot\?start=squid_inc_pioneer/);
+
+  const env = loadPage({ platform: "ios", forbidOpen: true });
+  const beacons = [];
+  env.window.navigator = {
+    sendBeacon(url, body) {
+      beacons.push({ url, body: JSON.parse(body) });
+      return true;
+    },
+  };
+  const incTarget = {
+    href: "https://www.squid.inc/",
+    hasAttribute: (k) => k === "data-squid-inc",
+    getAttribute: (k) => (k === "data-squid-inc" ? "miniapp" : null),
+    closest: (sel) => (sel === "[data-squid-inc]" ? incTarget : null),
+  };
+  let prevented = false;
+  env.listeners.click({
+    target: incTarget,
+    preventDefault() { prevented = true; },
+  });
+  assert.equal(prevented, true);
+  assert.equal(beacons.length, 1);
+  assert.equal(beacons[0].body.stage, "squid_inc_click");
+  assert.deepEqual(env.opened, [{ url: "https://www.squid.inc/", opts: { try_instant_view: false } }]);
+
+  const { createFunnelHandler } = await import("./netlify/edge-functions/funnel.js");
+  const savedKeys = [];
+  const handler = createFunnelHandler({
+    openStore: () => ({
+      async set(key, value) { savedKeys.push({ key, value }); },
+      async list({ prefix }) {
+        return {
+          blobs: savedKeys.filter((e) => e.key.startsWith(prefix)).map((e) => ({ key: e.key, etag: "1" })),
+        };
+      },
+    }),
+    nowFn: () => new Date("2026-12-16T11:00:00Z"),
+  });
+
+  await handler(
+    new Request("https://squidkorea.netlify.app/api/funnel", {
+      method: "POST",
+      headers: { origin: "https://squidkorea.netlify.app" },
+      body: JSON.stringify({ stage: "open", surface: "mobile_web", asset: "base_arb", chain: "base" }),
+    })
+  );
+  const crossResp = await handler(
+    new Request("https://squidkorea.netlify.app/api/funnel", {
+      method: "POST",
+      headers: { origin: "https://learn.coineasy.xyz" },
+      body: JSON.stringify({ stage: "squid_inc_click", surface: "mobile_web", asset: "pioneer", chain: "base" }),
+    })
+  );
+  assert.equal(crossResp.status, 202);
+
+  const summaryResp = await handler(new Request("https://squidkorea.netlify.app/api/funnel?days=1"));
+  const summary = await summaryResp.json();
+  assert.equal(summary.totals.open, 1);
+  assert.equal(summary.totals.squid_inc_click, 1);
+  assert.equal(summary.conversion.open_to_squid_inc_pct, 100);
+});

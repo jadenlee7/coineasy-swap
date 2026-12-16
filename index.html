@@ -21,7 +21,10 @@
   <p class="notice">CoinEasy는 자금을 보관하지 않아요. 견적에는 CoinEasy 연동 수수료 0.25%가 포함돼요.</p>
 
   <section class="card card-primary" id="wallet-primary" hidden>
-    <p class="lead">지갑 앱 안에서 열면 연결과 서명이 지갑에서 바로 진행됩니다.</p>
+    <div class="wallet-primary-head">
+      <p class="lead">지갑 앱 안에서 열면 연결과 서명이 지갑에서 바로 진행됩니다.</p>
+      <span class="wallet-rate-badge">연결률 47.4% · 권장</span>
+    </div>
     <p class="wallet-step-note" id="wallet-step-note">쓰는 지갑 버튼 한 번이면 종목·수량 그대로 지갑에서 열려요.</p>
     <div class="wallet-links wallet-links-primary">
       <button type="button" class="pill pill-primary" id="wallet-primary-phantom" data-open="phantom" data-wallet-browser="1" hidden>Phantom 앱에서 열기</button>
@@ -58,6 +61,18 @@
       <a class="pill pill-primary swap-quest-btn" id="btn-bot-verify" href="https://t.me/Squid_quiz_bot?start=verify" data-tg-bot="https://t.me/Squid_quiz_bot?start=verify" data-bot-action="verify">✅ 스왑 완료 · 원탭 자동 인증</a>
       <a class="pill pill-white swap-quest-btn-sub" id="btn-bot-wallet" href="https://t.me/Squid_quiz_bot?start=wallet" data-tg-bot="https://t.me/Squid_quiz_bot?start=wallet" data-bot-action="wallet">💼 출금 지갑 등록</a>
       <a class="pill pill-white swap-quest-btn-sub" id="btn-bot-claim" href="https://t.me/Squid_quiz_bot?start=claim" data-tg-bot="https://t.me/Squid_quiz_bot?start=claim" data-bot-action="claim">💸 리워드 출금하기</a>
+    </div>
+  </section>
+
+  <section class="squid-app-passport" id="squid-app-passport" aria-label="Squid App 얼리액세스 패스포트">
+    <div class="squid-app-passport-top">
+      <span class="squid-app-tag">NEW · SQUID APP EARLY ACCESS</span>
+      <span class="squid-app-reward">+50 XP · Pioneer 배지</span>
+    </div>
+    <p class="squid-app-copy">차세대 <b>Squid App (squid.inc)</b> 사전 대기자 등록이 열렸어요. 신청 후 봇에서 원탭 인증하면 <b>+50 XP</b>와 <b>Squid App Pioneer</b> 배지가 적립돼요.</p>
+    <div class="squid-app-actions">
+      <a class="pill pill-white squid-app-btn" id="btn-squid-inc" href="https://www.squid.inc/" target="_blank" rel="noopener noreferrer" data-squid-inc="miniapp">1. squid.inc 얼리액세스 신청 ↗</a>
+      <a class="pill pill-ghost squid-app-btn" id="btn-squid-pioneer" href="https://t.me/Squid_quiz_bot?start=squid_inc_pioneer" data-tg-bot="https://t.me/Squid_quiz_bot?start=squid_inc_pioneer" data-bot-action="pioneer">2. 신청 완료 · +50 XP 받기</a>
     </div>
   </section>
 
