@@ -1183,10 +1183,11 @@
   var B64URL_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
   var EVM_TX_RE = /^0x[0-9a-fA-F]{64}$/;
   var SOL_SIG_RE = /^[1-9A-HJ-NP-Za-km-z]{64,96}$/;
-  var VERIFY_DETECTED_LABEL = "✅ 방금 한 스왑 감지됨 · 원탭으로 +50 XP & 출금 해금";
+  var VERIFY_DETECTED_LABEL = "✅ 방금 한 스왑 감지됨 · 원탭으로 +150 XP & 출금 해금";
   var detectedSwapTx = "";
   var detectedVerifyUrl = "";
   var pendingSolTxPromise = null;
+  var postSwapModalDismissedTx = "";
 
   function encodeEvmTxStartParam(txHash) {
     var clean = String(txHash || "").trim();
@@ -1213,17 +1214,34 @@
     return "vtxe_" + out;
   }
 
+  function showPostSwapModal(url) {
+    var modal = document.getElementById("post-swap-modal");
+    var mBtn = document.getElementById("btn-modal-verify");
+    if (mBtn && url) {
+      mBtn.href = url;
+      if (typeof mBtn.setAttribute === "function") {
+        mBtn.setAttribute("data-tg-bot", url);
+      }
+    }
+    if (!modal || (detectedSwapTx && postSwapModalDismissedTx === detectedSwapTx)) return;
+    modal.hidden = false;
+  }
+
   function setVerifyButtonTarget(url, detected) {
     var btn = document.getElementById("btn-bot-verify");
-    if (!btn) return;
-    if (url) {
-      btn.href = url;
-      if (typeof btn.setAttribute === "function") {
-        btn.setAttribute("data-tg-bot", url);
+    if (btn) {
+      if (url) {
+        btn.href = url;
+        if (typeof btn.setAttribute === "function") {
+          btn.setAttribute("data-tg-bot", url);
+        }
+      }
+      if (detected) {
+        btn.textContent = VERIFY_DETECTED_LABEL;
       }
     }
     if (detected) {
-      btn.textContent = VERIFY_DETECTED_LABEL;
+      showPostSwapModal(url || "https://t.me/Squid_quiz_bot?start=verify");
     }
   }
 
@@ -1707,6 +1725,15 @@
     applyWalletLayout();
     syncAssetPresets();
     syncAmountPresets();
+    var closeBtn = document.getElementById("btn-post-swap-close");
+    if (closeBtn && !closeBtn.__ceBound) {
+      closeBtn.__ceBound = true;
+      closeBtn.addEventListener("click", function () {
+        var modal = document.getElementById("post-swap-modal");
+        if (modal) modal.hidden = true;
+        postSwapModalDismissedTx = detectedSwapTx || "dismissed";
+      });
+    }
     if (window.__coineasyBoot) {
       trackFunnel("open", null, true);
     }

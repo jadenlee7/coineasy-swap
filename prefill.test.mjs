@@ -1942,3 +1942,31 @@ test("squid.inc early-access passport tracks squid_inc_click and funnel edge acc
   assert.equal(summary.totals.squid_inc_click, 1);
   assert.equal(summary.conversion.open_to_squid_inc_pct, 100);
 });
+
+test("post-swap floating modal auto-opens with pre-attached vtxe_ deep link and CEX $0 wallet guide renders cleanly", async () => {
+  const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  assert.match(html, /id="post-swap-modal"/);
+  assert.match(html, /id="cex-funding-guide"/);
+  assert.match(html, /업비트·빗썸/);
+
+  const sentTx = "0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef";
+  const fakeEthereum = {
+    async request(args) {
+      if (args && args.method === "eth_sendTransaction") return sentTx;
+      return [];
+    },
+  };
+  const env = loadPage({ platform: "unknown", ethereum: fakeEthereum, forbidOpen: true });
+  const modal = env.document.createElement("div");
+  modal.id = "post-swap-modal";
+  modal.hidden = true;
+  const modalVerify = env.document.createElement("a");
+  modalVerify.id = "btn-modal-verify";
+  modalVerify.href = "https://t.me/Squid_quiz_bot?start=verify";
+
+  await env.window.ethereum.request({ method: "eth_sendTransaction", params: [{}] });
+  await new Promise((r) => setTimeout(r, 5));
+
+  assert.equal(modal.hidden, false);
+  assert.match(modalVerify.href, /^https:\/\/t\.me\/Squid_quiz_bot\?start=vtxe_/);
+});
