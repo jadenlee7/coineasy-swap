@@ -1371,16 +1371,27 @@
     }
   }
 
+  // ERC-20 approve(address,uint256) = 0x095ea7b3, increaseAllowance(address,uint256) = 0x39509351.
+  // First-time token swaps fire an approval tx right before the actual swap tx; ignoring approval
+  // selectors prevents #post-swap-modal from popping prematurely or locking onto the approve hash.
+  function isErc20ApprovalCalldata(txParam) {
+    if (!txParam || typeof txParam !== "object") return false;
+    var raw = String(txParam.data || txParam.input || "").trim();
+    return /^0x(?:095ea7b3|39509351)(?:[0-9a-fA-F]{8,})?$/i.test(raw);
+  }
+
   function wrapProviderTxCapture(provider) {
     if (!provider || typeof provider.request !== "function" || provider.__coineasyTxWrapped) return;
     var origReq = provider.request;
     provider.request = function (args) {
       var method = args && typeof args === "object" ? String(args.method || "") : "";
+      var txParam = args && Array.isArray(args.params) ? args.params[0] : null;
+      var skipApprove = method === "eth_sendTransaction" && isErc20ApprovalCalldata(txParam);
       var res = origReq.apply(this, arguments);
-      if (method === "eth_sendTransaction" && res && typeof res.then === "function") {
+      if (method === "eth_sendTransaction" && !skipApprove && res && typeof res.then === "function") {
         res.then(function (txHash) {
           if (typeof txHash === "string" && EVM_TX_RE.test(txHash.trim())) {
-            onDetectedSwapTx(txHash.trim(), false);
+            onDetectedSwapTx(txHash.trim(), true);
           }
         }).catch(function () {});
       }
@@ -1389,10 +1400,36 @@
     provider.__coineasyTxWrapped = true;
   }
 
-  try {
-    if (window.ethereum) wrapProviderTxCapture(window.ethereum);
-    if (window.okxwallet) wrapProviderTxCapture(window.okxwallet);
-  } catch (eProv) {}
+  function wrapSolanaProviderTxCapture(solProvider) {
+    if (!solProvider || typeof solProvider.signAndSendTransaction !== "function" || solProvider.__coineasySolTxWrapped) return;
+    var origSend = solProvider.signAndSendTransaction;
+    solProvider.signAndSendTransaction = function () {
+      var res = origSend.apply(this, arguments);
+      if (res && typeof res.then === "function") {
+        res.then(function (out) {
+          var sig = typeof out === "string" ? out : (out && out.signature ? String(out.signature) : "");
+          if (sig && SOL_SIG_RE.test(sig.trim())) {
+            onDetectedSwapTx(sig.trim(), true);
+          }
+        }).catch(function () {});
+      }
+      return res;
+    };
+    solProvider.__coineasySolTxWrapped = true;
+  }
+
+  function installWalletTxCaptures() {
+    try {
+      if (window.ethereum) wrapProviderTxCapture(window.ethereum);
+      if (window.okxwallet) wrapProviderTxCapture(window.okxwallet);
+      if (window.phantom && window.phantom.ethereum) wrapProviderTxCapture(window.phantom.ethereum);
+      if (window.solana) wrapSolanaProviderTxCapture(window.solana);
+      if (window.phantom && window.phantom.solana) wrapSolanaProviderTxCapture(window.phantom.solana);
+      if (window.solflare) wrapSolanaProviderTxCapture(window.solflare);
+    } catch (eProv) {}
+  }
+
+  installWalletTxCaptures();
 
   window.__coineasyEncodeEvmTxStart = encodeEvmTxStartParam;
   window.__coineasyOnSwapTx = onDetectedSwapTx;
@@ -1722,6 +1759,7 @@
   harvestWcUri(document, 0);
 
   function syncBootUi() {
+    installWalletTxCaptures();
     applyWalletLayout();
     syncAssetPresets();
     syncAmountPresets();
