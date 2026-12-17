@@ -227,6 +227,8 @@
 
   var CANONICAL_ORIGIN = "https://squid.coineasy.xyz";
 
+  // Fallback only: the real redirect is the server-side 301 in _redirects, which also covers
+  // Telegram WebViews. This JS path stays for cached pages and GitHub Pages copies.
   (function redirectLegacyNetlifyHost() {
     try {
       if (inTelegram()) return;
