@@ -5,6 +5,7 @@ const TXREF_TTL_MS = 7 * 86400 * 1000;
 const EVM_TX_RE = /^0x[0-9a-fA-F]{64}$/;
 const SOL_SIG_RE = /^[1-9A-HJ-NP-Za-km-z]{64,96}$/;
 const ALLOWED_POST_HOSTS = new Set([
+  "squid.coineasy.xyz",
   "squidkorea.netlify.app",
   "jadenlee7.github.io",
   "learn.coineasy.xyz",
@@ -28,14 +29,14 @@ const ALLOWED_SURFACES = new Set([
 
 function allowedOriginHeader(request) {
   const origin = String(request.headers.get("origin") || "").trim();
-  if (!origin) return "https://squidkorea.netlify.app";
+  if (!origin) return "https://squid.coineasy.xyz";
   try {
     const parsed = new URL(origin);
     if (parsed.protocol === "https:" && ALLOWED_POST_HOSTS.has(parsed.hostname.toLowerCase())) {
       return `${parsed.protocol}//${parsed.host}`;
     }
   } catch {}
-  return "https://squidkorea.netlify.app";
+  return "https://squid.coineasy.xyz";
 }
 
 function isAllowedPostOrigin(request) {

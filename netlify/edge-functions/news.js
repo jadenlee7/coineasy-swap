@@ -1,10 +1,4 @@
 const PRESET_QUERIES = {
-  ant: '("안트로픽" OR "Anthropic") AI',
-  nvdax: '("엔비디아" OR "NVIDIA") NVDA',
-  tslax: '("테슬라" OR "Tesla") TSLA',
-  spyx: '"S&P 500" 증시',
-  openai: '("OpenAI" OR "오픈AI") ChatGPT',
-  spcxc: '("SpaceX" OR "스페이스X") 스타십',
   vvv: '("Venice Token" OR "Venice AI") VVV',
   pengu: '("Pudgy Penguins" OR "PENGU")',
   virtual: '"Virtuals Protocol" VIRTUAL',
