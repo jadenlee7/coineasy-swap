@@ -1970,3 +1970,56 @@ test("post-swap floating modal auto-opens with pre-attached vtxe_ deep link and 
   assert.equal(modal.hidden, false);
   assert.match(modalVerify.href, /^https:\/\/t\.me\/Squid_quiz_bot\?start=vtxe_/);
 });
+
+test("ERC-20 approve() tx is ignored so subsequent swap eth_sendTransaction captures the real swap hash and topbar squid.inc pill renders", async () => {
+  const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  assert.match(html, /id="btn-topbar-pioneer"/);
+  assert.match(html, /data-squid-inc="topbar"/);
+
+  const approveTx = "0x0b3d100100000000000000000000000000000000000000000000000000000001";
+  const swapTx = "0x100a43b000000000000000000000000000000000000000000000000000000002";
+  let nextTx = approveTx;
+  const fakeEthereum = {
+    async request(args) {
+      if (args && args.method === "eth_sendTransaction") return nextTx;
+      return [];
+    },
+  };
+  const env = loadPage({ platform: "unknown", ethereum: fakeEthereum, forbidOpen: true });
+  const modal = env.document.createElement("div");
+  modal.id = "post-swap-modal";
+  modal.hidden = true;
+  const modalVerify = env.document.createElement("a");
+  modalVerify.id = "btn-modal-verify";
+  modalVerify.href = "https://t.me/Squid_quiz_bot?start=verify";
+  const botVerify = env.document.createElement("a");
+  botVerify.id = "btn-bot-verify";
+  botVerify.href = "https://t.me/Squid_quiz_bot?start=verify";
+
+  // Step 1: ERC-20 approve(spender, amount) selector 0x095ea7b3 MUST NOT trigger modal or lock hash
+  await env.window.ethereum.request({
+    method: "eth_sendTransaction",
+    params: [{
+      to: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      data: "0x095ea7b3000000000000000000000000ce16f69375520ab01377ce7b88f5ba8c48f8d666ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    }],
+  });
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(modal.hidden, true);
+  assert.equal(modalVerify.href, "https://t.me/Squid_quiz_bot?start=verify");
+
+  // Step 2: Actual Squid router swap calldata triggers modal with swapTx's encoded vtxe_ payload
+  nextTx = swapTx;
+  await env.window.ethereum.request({
+    method: "eth_sendTransaction",
+    params: [{
+      to: "0xce16F69375520ab01377ce7B88f5BA8C48F8D666",
+      data: "0x8ef712f20000000000000000000000000000000000000000000000000000000000000020",
+    }],
+  });
+  await new Promise((r) => setTimeout(r, 5));
+  const expectedParam = env.window.__coineasyEncodeEvmTxStart(swapTx);
+  assert.equal(modal.hidden, false);
+  assert.equal(modalVerify.href, "https://t.me/Squid_quiz_bot?start=" + expectedParam);
+  assert.equal(botVerify.href, "https://t.me/Squid_quiz_bot?start=" + expectedParam);
+});
