@@ -50,10 +50,11 @@
   <p class="wallet-browser-hint" id="wallet-browser-hint" hidden>위젯 노란 버튼으로 지갑 연결 후 서명만 누르면 끝나요! (완료 시 +150 XP 인증창 자동 팝업)</p>
 
   <div class="amount-presets" id="sample-presets" role="group" aria-label="원탭 샘플 바로 시작">
-    <span class="sample-presets-label">👆 처음이면 샘플 1개만 누르세요 (종목·수량 자동 입력)</span>
-    <button type="button" class="pill pill-primary pill-sample-main" data-asset-preset="base_arb">⚡ 1. $2 첫스왑 샘플 자동 채우기 (Base→Arb)</button>
-    <button type="button" class="pill pill-chip pill-sample-sub" data-asset-preset="bnb_base">🟡 $5 BNB→Base 샘플</button>
+    <span class="sample-presets-label">👆 처음이면 내 상황에 맞는 샘플 1개만 누르세요 (자동 입력)</span>
+    <button type="button" class="pill pill-primary pill-sample-main" data-asset-preset="bnb_gas">🟡 BNB($2.5)→Base ETH (Base 가스비 충전+첫스왑 한방!)</button>
+    <button type="button" class="pill pill-white pill-sample-main" data-asset-preset="base_arb">⚡ 1. $2 첫스왑 샘플 자동 채우기 (Base→Arb)</button>
     <a class="pill pill-chip pill-sample-sub" href="https://learn.coineasy.xyz/squid/early-access.html?src=sample_bar" target="_blank" rel="noopener noreferrer" data-squid-inc="sample_bar">🌐 코인 $0 무료 (+50 XP)</a>
+    <a class="pill pill-chip pill-sample-sub" href="https://t.me/Squid_quiz_bot?start=myroute" data-tg-bot="https://t.me/Squid_quiz_bot?start=myroute" data-bot-action="myroute">🧭 내 지갑 자동 맞춤</a>
   </div>
 
   <div class="amount-presets" id="amount-presets" role="group" aria-label="스왑 수량 빠른 선택" hidden>
@@ -107,6 +108,7 @@
       <span class="asset-spotlight-sub">탭하면 체인 간 경로 예시와 컨트랙트·유동성 DYOR 확인 링크가 열려요</span>
     </div>
     <div class="asset-chips" id="asset-presets">
+      <button type="button" class="pill pill-asset" data-asset-preset="bnb_gas">🟡 BNB→Base 가스비+첫스왑</button>
       <button type="button" class="pill pill-asset" data-asset-preset="base_arb">Base → Arb 첫스왑</button>
       <button type="button" class="pill pill-asset" data-asset-preset="bnb_base">BNB → Base 브릿지</button>
       <button type="button" class="pill pill-asset" data-asset-preset="vvv">Venice $VVV (0x)</button>

@@ -107,6 +107,7 @@ a { color: inherit; }
 .pill-chip[aria-pressed="true"] { background: var(--squid-neon); color: var(--squid-black); box-shadow: none; }
 .pill[hidden], .wallet-browser-hint[hidden] { display: none !important; }
 .wallet-browser-hint { max-width: 480px; margin: 8px auto; padding: 10px 14px; border-radius: 14px; background: var(--squid-card); color: var(--squid-neon); font-size: 12px; line-height: 1.45; text-align: center; box-shadow: inset 0 0 0 1px var(--squid-line); word-break: keep-all; }
+.pill-wallet-match { display: flex; width: 100%; margin-top: 8px; font-size: 13px; font-weight: 700; padding: 11px 12px; white-space: normal; line-height: 1.25; }
 
 .card-acc-wrap { padding: 13px 16px; margin-top: 10px; border-radius: 18px; }
 .card-acc summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
