@@ -4,7 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <title>CoinEasy x Squid 스왑</title>
+  <title>CoinEasy · Squid 크로스체인 스왑 인터페이스</title>
+  <link rel="canonical" href="https://squid.coineasy.xyz/">
   <link rel="icon" href="squid-logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="page.css">
   <link rel="preload" href="squid-mount.js" as="script">
@@ -14,14 +15,14 @@
   <header class="squid-topbar">
     <div class="squid-brand">
       <img src="squid-logo.svg" alt="Squid" width="22" height="22">
-      <span>Squid <b>크로스체인 스왑</b></span>
+      <span>CoinEasy · <b>Squid 크로스체인 위젯</b></span>
     </div>
     <div class="squid-topbar-right">
       <a class="squid-pioneer-top-pill" id="btn-topbar-pioneer" href="https://learn.coineasy.xyz/squid/early-access.html?src=miniapp_topbar" target="_blank" rel="noopener noreferrer" data-squid-inc="topbar">🌐 squid.inc +50 XP</a>
       <span class="squid-badge">70+ Chains</span>
     </div>
   </header>
-  <p class="notice">CoinEasy는 자금을 보관하지 않아요. 견적에는 CoinEasy 연동 수수료 0.25%가 포함돼요.</p>
+  <p class="notice">본 화면은 Squid 프로토콜 비수탁 위젯 인터페이스이며, CoinEasy는 자금을 보관하거나 매매를 중개·권유하지 않아요. (위젯 라우팅 수수료 0.25% 포함)</p>
 
   <section class="card card-primary" id="wallet-primary" hidden>
     <div class="wallet-primary-head">
@@ -97,28 +98,22 @@
     </div>
   </section>
 
-  <section class="asset-spotlight" id="asset-spotlight" aria-label="추천 스왑 루트 · 인사이트 · DYOR">
+  <section class="asset-spotlight" id="asset-spotlight" aria-label="크로스체인 경로 예시 · 인사이트 · DYOR">
     <div class="asset-spotlight-head">
-      <span class="asset-spotlight-title">추천 루트 · 토큰화 주식 &amp; 트렌드 코인</span>
-      <span class="asset-spotlight-sub">탭하면 최적 루트 + 인사이트 · DYOR 링크가 열려요</span>
+      <span class="asset-spotlight-title">크로스체인 경로 예시 · 온체인 DYOR 학습</span>
+      <span class="asset-spotlight-sub">탭하면 체인 간 경로 예시와 컨트랙트·유동성 DYOR 확인 링크가 열려요</span>
     </div>
     <div class="asset-chips" id="asset-presets">
       <button type="button" class="pill pill-asset" data-asset-preset="base_arb">Base → Arb 첫스왑</button>
-      <button type="button" class="pill pill-asset" data-asset-preset="vvv">Venice $VVV (0x)</button>
-      <button type="button" class="pill pill-asset" data-asset-preset="spcxc">SpaceX (0x)</button>
       <button type="button" class="pill pill-asset" data-asset-preset="bnb_base">BNB → Base 브릿지</button>
-      <button type="button" class="pill pill-asset" data-asset-preset="bnb_virtual">BNB → $VIRTUAL</button>
-      <button type="button" class="pill pill-asset" data-asset-preset="ant">안트로픽 $ANT</button>
-      <button type="button" class="pill pill-asset" data-asset-preset="nvdax">엔비디아 $NVDAx</button>
-      <button type="button" class="pill pill-asset" data-asset-preset="tslax">테슬라 $TSLAx</button>
-      <button type="button" class="pill pill-asset" data-asset-preset="spyx">S&amp;P500 $SPYX</button>
-      <button type="button" class="pill pill-asset" data-asset-preset="openai">OpenAI</button>
-      <button type="button" class="pill pill-asset" data-asset-preset="pengu">$PENGU</button>
+      <button type="button" class="pill pill-asset" data-asset-preset="vvv">Venice $VVV (0x)</button>
       <button type="button" class="pill pill-asset" data-asset-preset="virtual">$VIRTUAL</button>
+      <button type="button" class="pill pill-asset" data-asset-preset="bnb_virtual">BNB → $VIRTUAL</button>
       <button type="button" class="pill pill-asset" data-asset-preset="zora">$ZORA</button>
+      <button type="button" class="pill pill-asset" data-asset-preset="pengu">$PENGU</button>
     </div>
     <p class="asset-route" id="asset-route" hidden></p>
-    <p class="asset-tip" id="asset-tip">인사이트 &amp; DYOR: 종목을 선택하면 최적 USDC 출발 체인 추천 루트와 발행·담보 구조 인사이트, 컨트랙트·유동성 검증 링크가 표시돼요.</p>
+    <p class="asset-tip" id="asset-tip">인사이트 &amp; DYOR: 경로를 선택하면 출발 체인 예시와 프로토콜 구조 설명, 컨트랙트·유동성 검증 링크가 표시돼요.</p>
     <div class="asset-dyor-links" id="asset-dyor-links" hidden>
       <a class="dyor-link" id="dyor-explorer" href="#" target="_blank" rel="noopener noreferrer" data-external hidden>컨트랙트 확인</a>
       <a class="dyor-link" id="dyor-chart" href="#" target="_blank" rel="noopener noreferrer" data-external hidden>차트 · 유동성</a>
@@ -168,6 +163,16 @@
           <li><span>거래 조회</span><a href="https://scan.squidrouter.com" target="_blank" rel="noopener" data-external>Squid 스캔</a></li>
           <li><span>코인이지 생태계</span><a href="https://learn.coineasy.xyz/world/" target="_blank" rel="noopener noreferrer" data-external>세계 지도 · 내 농장 여권</a></li>
         </ul>
+      </div>
+    </details>
+  </section>
+
+  <section class="card card-acc-wrap" id="compliance-notice">
+    <details class="card-acc">
+      <summary><h2>비수탁 · 비중개 · 비투자권유 법적 고지</h2></summary>
+      <div class="card-acc-body">
+        <p><b>비수탁·비중개 안내:</b> CoinEasy(coineasy.xyz)는 웹3 교육·커뮤니티 정보 제공사로서 가상자산사업자(VASP)나 금융투자업자가 아니며, 이용자의 자산을 보관·수탁하거나 가상자산의 매매·교환을 중개·알선·대행하지 않아요. 모든 경로 견적과 스마트 컨트랙트 실행은 제3자 탈중앙화 프로토콜(Squid Router)과 이용자 본인의 비수탁 지갑 간에 직접 이루어져요.</p>
+        <p><b>비투자권유 및 위험 고지:</b> 본 화면의 경로 예시와 뉴스·지표는 크로스체인 구조 학습용 참고 자료일 뿐 특정 자산의 매수·매도 권유나 투자 자문이 아니에요. 온체인 스왑에는 가격 변동·슬리피지·스마트 컨트랙트 위험이 따르며, 모든 서명 결정과 책임은 이용자 본인에게 있어요(DYOR).</p>
       </div>
     </details>
   </section>

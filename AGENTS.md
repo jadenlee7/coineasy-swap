@@ -1,6 +1,6 @@
 # CoinEasy x Squid Swap (`coineasy-swap`) — Validated Flows & Agent Guide
 
-Telegram Mini App (`https://t.me/Squid_quiz_bot/swap`) and web swap UI deployed to Netlify (`https://squidkorea.netlify.app/`) and GitHub Pages (`https://jadenlee7.github.io/coineasy-swap/`).
+Telegram Mini App (`https://t.me/Squid_quiz_bot/swap`) and web swap UI deployed to CoinEasy's official subdomain (`https://squid.coineasy.xyz/`) via Netlify (`squidkorea`) and GitHub Pages (`https://jadenlee7.github.io/coineasy-swap/`).
 
 ---
 
@@ -66,6 +66,7 @@ Telegram Mini App (`https://t.me/Squid_quiz_bot/swap`) and web swap UI deployed 
 
 ## ⚠️ Pitfalls
 
-- **Dual hosting (`squidkorea.netlify.app` + `jadenlee7.github.io/coineasy-swap/`):** GitHub Pages cannot run Netlify Edge Functions, so `newsEndpointBase()` in `page.js` returns `""` on `*.netlify.app` and `"https://squidkorea.netlify.app"` everywhere else. Never hardcode relative `fetch("/api/news")` without `newsEndpointBase()`.
+- **Dual hosting (`squid.coineasy.xyz` + `jadenlee7.github.io/coineasy-swap/`):** GitHub Pages cannot run Netlify Edge Functions, so `newsEndpointBase()` in `page.js` returns `""` on `squid.coineasy.xyz` / `*.netlify.app` and `"https://squid.coineasy.xyz"` everywhere else. Never hardcode relative `fetch("/api/news")` without `newsEndpointBase()`.
+- **MetaMask Blockaid & Korean VASP/자본시장법 compliance invariants:** Never call unprompted `eth_requestAccounts` on boot, never monkey-patch `window.ethereum.request` / `window.fetch` / `XMLHttpRequest.prototype.open`, and never list `"추천"` or `"토큰화 주식"` / unlisted pre-IPO company presets (`OpenAI`, `SpaceX`, `Anthropic`, `NVIDIA`, `Tesla`, `S&P500`) in visible HTML/JS.
 - **Never mutate React-owned `<ul>` children inside `#squid-root`:** Injecting fallback Solana wallet buttons directly inside Squid's `<ul>` breaks React fiber reconciliation (`removeChild` error) when the user switches tabs/chains. Always attach `[data-coineasy-empty-wallets="1"]` to `ul.parentElement` as a sibling and toggle `.hidden`.
 - **Strict security invariants enforced by `prefill.test.mjs`:** Never duplicate `integratorId` outside its single line in `index.html`, never use `console.*` in `index.html`, and never put emojis in `#wallet-primary`.

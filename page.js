@@ -219,6 +219,28 @@
     return "?" + params.toString();
   }
 
+  var CANONICAL_ORIGIN = "https://squid.coineasy.xyz";
+
+  (function redirectLegacyNetlifyHost() {
+    try {
+      if (inTelegram()) return;
+      var loc = window.location;
+      if (!loc) return;
+      var host = String(loc.hostname || "").toLowerCase();
+      if (host === "squidkorea.netlify.app" && typeof loc.replace === "function") {
+        loc.replace(CANONICAL_ORIGIN + (loc.pathname || "/") + (loc.search || "") + (loc.hash || ""));
+      }
+    } catch (eRedir) {}
+  })();
+
+  function canonicalBaseOrigin() {
+    var raw = (window.location && window.location.origin) ? String(window.location.origin) : "";
+    if (!raw || raw.toLowerCase().indexOf("squidkorea.netlify.app") !== -1) {
+      return CANONICAL_ORIGIN;
+    }
+    return raw;
+  }
+
   function swapUrl() {
     var loc = window.location;
     var boot = window.__coineasyBoot;
@@ -226,7 +248,7 @@
     if (amountOverride) {
       search = withAmountInSearch(search, amountOverride);
     }
-    return loc.origin + loc.pathname + search;
+    return canonicalBaseOrigin() + (loc.pathname || "/") + search;
   }
 
   function syncAmountPresets() {
@@ -283,8 +305,8 @@
       fromChain: "56",
       toChain: "8453",
       toToken: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
-      route: "추천 루트: BNB Chain USDC → Base USDC · 단일 트랜잭션 크로스체인 브릿지",
-      tip: "인사이트: 별도 브릿지·도착 체인 가스 걱정 없이 BNB Chain 스테이블코인을 Base 생태계로 한 번에 옮기는 크로스체인 루트예요. 스왑 완료 후 아래 원탭 인증으로 XP 보너스를 챙기세요.",
+      route: "경로 예시: BNB Chain USDC → Base USDC · 단일 트랜잭션 크로스체인 브릿지",
+      tip: "인사이트: 별도 브릿지·도착 체인 가스 설정 없이 BNB Chain 스테이블코인을 Base 네트워크로 옮기는 크로스체인 경로 예시예요. 완료 후 아래 원탭 인증으로 학습 XP를 적립할 수 있어요.",
       researchUrl: "https://scan.squidrouter.com/",
       researchLabel: "Squid 스캔"
     },
@@ -292,71 +314,17 @@
       fromChain: "56",
       toChain: "8453",
       toToken: "0x0b3e328455c4059eeb9e3f84b5543f74e24e7e1b",
-      route: "추천 루트: BNB Chain USDC → Base $VIRTUAL · 브릿지+스왑 원탭 직결",
-      tip: "인사이트: BNB Chain USDC에서 브릿지와 DEX 스왑을 따로 할 필요 없이 한 번의 서명으로 Base AI 에이전트 생태계 기축 토큰 $VIRTUAL로 바로 교환해요.",
+      route: "경로 예시: BNB Chain USDC → Base $VIRTUAL · 크로스체인 라우팅",
+      tip: "인사이트: BNB Chain USDC에서 브릿지와 DEX 경로를 한 번의 서명으로 묶어 Base 네트워크의 Virtuals Protocol($VIRTUAL)로 교환하는 크로스체인 경로 예시예요. DYOR 체크: 컨트랙트 주소와 풀 유동성을 확인하세요.",
       researchUrl: "https://www.coingecko.com/en/coins/virtual-protocol",
       researchLabel: "CoinGecko 리서치"
-    },
-    ant: {
-      fromChain: "solana-mainnet-beta",
-      toChain: "solana-mainnet-beta",
-      toToken: "ANTBTZQ1EUuTxUs3tfeampxdqTWPHmwyJmcWj4xoAyNe",
-      route: "추천 루트: Solana USDC → $ANT (Solana) · Phantom 원탭 서명 권장",
-      tip: "인사이트: Claude AI 개발사 Anthropic 지분 가치에 연동된 토큰화 증권(Backpack Securities 발행 · Sunrise 지원)이에요. DYOR 체크: 발행사 약관·상환 조건과 온체인 유동성 깊이를 확인하세요 (타 체인 USDC는 먼저 솔라나 USDC로 스왑).",
-      researchUrl: "https://www.sunrise.xyz/",
-      researchLabel: "Sunrise 공식"
-    },
-    nvdax: {
-      fromChain: "solana-mainnet-beta",
-      toChain: "solana-mainnet-beta",
-      toToken: "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh",
-      route: "추천 루트: Solana USDC → $NVDAx (Solana) · 무계좌 온체인 보관",
-      tip: "인사이트: AI 반도체 대표주 NVIDIA 주가를 1:1 실물 담보로 추종하는 Backed Finance(xStocks) 토큰이에요. DYOR 체크: 미국 정규장 외 시간대 스프레드(괴리율)와 발행사 준비금 공시를 확인하세요.",
-      researchUrl: "https://xstocks.fi/",
-      researchLabel: "xStocks 공시"
-    },
-    tslax: {
-      fromChain: "solana-mainnet-beta",
-      toChain: "solana-mainnet-beta",
-      toToken: "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB",
-      route: "추천 루트: Solana USDC → $TSLAx (Solana) · 소수점 단위 스왑 가능",
-      tip: "인사이트: 전기차·로보틱스 기업 Tesla 주가를 1:1 추종하는 xStocks 실물 담보 토큰이에요. DYOR 체크: 의결권 미포함 구조와 미 증시 개장/휴장 시 유동성 차이를 비교해 보세요.",
-      researchUrl: "https://xstocks.fi/",
-      researchLabel: "xStocks 공시"
-    },
-    spyx: {
-      fromChain: "solana-mainnet-beta",
-      toChain: "solana-mainnet-beta",
-      toToken: "XsoCS1TfEyfFhfvj8EtZ528L3CaKBDBRqRapnBbDF2W",
-      route: "추천 루트: Solana USDC → $SPYX (Solana) · 미 대형주 500 분산 노출",
-      tip: "인사이트: S&P 500 ETF 가치를 온체인에서 추종하는 xStocks 담보형 토큰이에요. DYOR 체크: 기초 ETF 추적 오차와 솔라나 DEX 풀 슬리피지를 확인하세요.",
-      researchUrl: "https://xstocks.fi/",
-      researchLabel: "xStocks 공시"
-    },
-    openai: {
-      fromChain: "solana-mainnet-beta",
-      toChain: "solana-mainnet-beta",
-      toToken: "PreweJYECqtQwBtpxHL171nL2K6umo692gTm7Q3rpgF",
-      route: "추천 루트: Solana USDC → $OPENAI (Solana) · Phantom 지갑 서명",
-      tip: "인사이트: ChatGPT 개발사 OpenAI 비상장 기업가치를 추종하는 PreStocks 기반 솔라나 토큰이에요. DYOR 체크: Pre-IPO 가격 추종 구조(실제 의결권 유무)와 장외 밸류에이션 대비 괴리율을 꼭 확인하세요.",
-      researchUrl: "https://prestocks.com/",
-      researchLabel: "PreStocks 안내"
-    },
-    spcxc: {
-      fromChain: "8453",
-      toChain: "8453",
-      toToken: "0xb2000000000000000000007b9fcbd005511acbd5",
-      route: "추천 루트: Base USDC → $SPCXc (Base) · 낮은 가스비 · EVM 직결",
-      tip: "인사이트: 우주·스타링크 기업 SpaceX 비상장 가치를 추종하는 Base 체인 토큰화 주식이에요. DYOR 체크: 직접 지분과 다른 가격 노출 구조인지, 컨트랙트 유동성 규모가 충분한지 확인하세요.",
-      researchUrl: "https://basescan.org/token/0xb2000000000000000000007b9fcbd005511acbd5",
-      researchLabel: "토큰 상세"
     },
     vvv: {
       fromChain: "8453",
       toChain: "8453",
       toToken: "0xacfe6019ed1a7dc6f7b508c02d1b04ec88cc21bf",
-      route: "추천 루트: Base USDC → $VVV (Base) · 트렌딩 탈중앙 AI 인프라",
-      tip: "인사이트: 프라이버시 중심 무검열 추론 API 네트워크 Venice AI의 유틸리티·스테이킹 토큰이에요. DYOR 체크: 스테이킹 인플레이션율과 Base 풀 유동성·일일 거래량을 확인하세요.",
+      route: "경로 예시: Base USDC → $VVV (Base) · 탈중앙 AI 추론 네트워크",
+      tip: "인사이트: 추론 API 네트워크 Venice AI의 유틸리티 토큰 경로 예시예요. DYOR 체크: 스테이킹 구조와 Base 풀 유동성·일일 거래량을 직접 확인하세요.",
       researchUrl: "https://www.coingecko.com/en/coins/venice-token",
       researchLabel: "CoinGecko 리서치"
     },
@@ -364,8 +332,8 @@
       fromChain: "solana-mainnet-beta",
       toChain: "solana-mainnet-beta",
       toToken: "2zMMhcVQEXDtdE6vsFS7S7D5oUodfJHE8vd1gnBouauv",
-      route: "추천 루트: Solana USDC → $PENGU (Solana) · 글로벌 IP 커뮤니티 코인",
-      tip: "인사이트: Pudgy Penguins NFT·실물 리테일 IP 생태계의 공식 솔라나 커뮤니티 토큰이에요. DYOR 체크: 밈·IP 섹터 특성상 높은 변동성과 토큰 분배·락업 일정을 확인하세요.",
+      route: "경로 예시: Solana USDC → $PENGU (Solana) · 솔라나 생태계 토큰",
+      tip: "인사이트: Pudgy Penguins 생태계의 솔라나 토큰 경로 예시예요. DYOR 체크: 높은 가격 변동성과 토큰 분배·락업 일정을 직접 확인하세요.",
       researchUrl: "https://www.coingecko.com/en/coins/pudgy-penguins",
       researchLabel: "CoinGecko 리서치"
     },
@@ -373,8 +341,8 @@
       fromChain: "8453",
       toChain: "8453",
       toToken: "0x0b3e328455c4059eeb9e3f84b5543f74e24e7e1b",
-      route: "추천 루트: Base USDC → $VIRTUAL (Base) · Base 대표 AI 에이전트 생태계",
-      tip: "인사이트: 온체인 AI 에이전트 발행·라우팅의 기축 유동성 페어로 쓰이는 Virtuals Protocol 토큰이에요. DYOR 체크: 에이전트 런치패드 활성도와 공식 문서·토크노믹스를 확인하세요.",
+      route: "경로 예시: Base USDC → $VIRTUAL (Base) · 온체인 AI 에이전트 프로토콜",
+      tip: "인사이트: 온체인 AI 에이전트 프로토콜 Virtuals Protocol의 토큰 경로 예시예요. DYOR 체크: 공식 문서·토크노믹스와 컨트랙트 주소를 직접 확인하세요.",
       researchUrl: "https://www.coingecko.com/en/coins/virtual-protocol",
       researchLabel: "CoinGecko 리서치"
     },
@@ -382,8 +350,8 @@
       fromChain: "8453",
       toChain: "8453",
       toToken: "0x1111111111166b7fe7bd91427724b487980afc69",
-      route: "추천 루트: Base USDC → $ZORA (Base) · 온체인 미디어·크리에이터 네트워크",
-      tip: "인사이트: 게시물 자체가 거래 가능한 온체인 미디어 프로토콜 Zora의 생태계 토큰이에요. DYOR 체크: 유통 물량 언락 일정과 프로토콜 수수료 지표를 확인하세요.",
+      route: "경로 예시: Base USDC → $ZORA (Base) · 온체인 미디어 프로토콜",
+      tip: "인사이트: 온체인 미디어 프로토콜 Zora의 생태계 토큰 경로 예시예요. DYOR 체크: 유통 물량 언락 일정과 프로토콜 지표를 직접 확인하세요.",
       researchUrl: "https://www.coingecko.com/en/coins/zora",
       researchLabel: "CoinGecko 리서치"
     },
@@ -392,32 +360,14 @@
       toChain: "42161",
       toToken: "0xaf88d065e77c8cc2239327c5edb3a432268e5831",
       defaultAmount: "2",
-      route: "추천 루트: Base USDC → Arbitrum USDC ($2~) · 0x 지갑 원탭 자동 인증 1순위",
-      tip: "인사이트: 등록한 0x 개인 지갑에서 가장 빠르고 저렴하게 첫 스왑 미션(+50 XP & 리워드 출금 해금)을 달성할 수 있는 대표 크로스체인 루트예요.",
+      route: "경로 예시: Base USDC → Arbitrum USDC ($2~) · L2 간 스테이블코인 브릿지",
+      tip: "인사이트: 등록한 0x 개인 지갑에서 낮은 가스비로 크로스체인 라우팅 구조를 실습하고 첫 스왑 학습 미션(+50 XP & 리워드 출금 해금)을 인증할 수 있는 기본 경로 예시예요.",
       researchUrl: "https://scan.squidrouter.com/",
       researchLabel: "Squid 스캔"
-    },
-    base_ant: {
-      fromChain: "8453",
-      toChain: "solana-mainnet-beta",
-      toToken: "ANTBTZQ1EUuTxUs3tfeampxdqTWPHmwyJmcWj4xoAyNe",
-      route: "추천 루트: Base USDC → Solana $ANT · 0x 지갑 출발 크로스체인 직결",
-      tip: "인사이트: 등록한 0x 지갑(Base USDC)으로 서명하고 도착 솔라나 지갑으로 Anthropic($ANT)을 바로 받는 크로스체인 루트예요. 0x 첫 스왑 자동 인증까지 한 번에 인정돼요.",
-      researchUrl: "https://www.sunrise.xyz/",
-      researchLabel: "Sunrise 공식"
-    },
-    base_nvdax: {
-      fromChain: "8453",
-      toChain: "solana-mainnet-beta",
-      toToken: "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh",
-      route: "추천 루트: Base USDC → Solana $NVDAx · 0x 지갑 출발 크로스체인 직결",
-      tip: "인사이트: 등록한 0x 지갑(Base USDC)에서 별도 브릿지 없이 NVIDIA 토큰화 주식($NVDAx)으로 바로 건너가는 크로스체인 루트예요. 0x 첫 스왑 자동 인증까지 한 번에 인정돼요.",
-      researchUrl: "https://xstocks.fi/",
-      researchLabel: "xStocks 공시"
     }
   };
 
-  var DEFAULT_ASSET_TIP = "인사이트 & DYOR: 종목을 선택하면 최적 USDC 출발 체인 추천 루트와 발행·담보 구조 인사이트, 컨트랙트·유동성 검증 링크가 표시돼요.";
+  var DEFAULT_ASSET_TIP = "인사이트 & DYOR: 경로를 선택하면 출발 체인 예시와 프로토콜 구조 설명, 컨트랙트·유동성 검증 링크가 표시돼요.";
   var CANONICAL_SKIP_DYOR = {
     "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee": true,
     "0x7ceb23fd6bc0add59e62ac25578270cff1b9f619": true,
@@ -475,22 +425,12 @@
 
   var NEWS_QUERIES = {
     bnb_virtual: '"Virtuals Protocol" VIRTUAL',
-    base_ant: '("안트로픽" OR "Anthropic") AI',
-    base_nvdax: '("엔비디아" OR "NVIDIA") NVDA',
-    ant: '("안트로픽" OR "Anthropic") AI',
-    nvdax: '("엔비디아" OR "NVIDIA") NVDA',
-    tslax: '("테슬라" OR "Tesla") TSLA',
-    spyx: '"S&P 500" 증시',
-    openai: '("OpenAI" OR "오픈AI") ChatGPT',
-    spcxc: '("SpaceX" OR "스페이스X") 스타십',
     vvv: '("Venice Token" OR "Venice AI") VVV',
     pengu: '("Pudgy Penguins" OR "PENGU")',
     virtual: '"Virtuals Protocol" VIRTUAL',
     zora: '"Zora" Base crypto'
   };
   var NEWS_ASSET_ALIAS = {
-    base_ant: "ant",
-    base_nvdax: "nvdax",
     bnb_virtual: "virtual"
   };
   var lastNewsRequestKey = "";
@@ -502,8 +442,8 @@
   function newsEndpointBase() {
     var loc = window.location || {};
     var host = String(loc.hostname || loc.origin || "").toLowerCase();
-    if (host.indexOf("netlify.app") !== -1) return "";
-    return "https://squidkorea.netlify.app";
+    if (host.indexOf("squid.coineasy.xyz") !== -1 || host.indexOf("netlify.app") !== -1) return "";
+    return CANONICAL_ORIGIN;
   }
 
   var funnelSeen = {};
@@ -734,7 +674,7 @@
         routeEl.textContent = preset.route;
         routeEl.hidden = false;
       } else if (dyor && fromAsset) {
-        routeEl.textContent = "추천 루트: " + chainLabel(fromAsset.chainId) + " USDC → " + chainLabel(toChain) + " 토큰 (" + toAddr.slice(0, 6) + "…" + toAddr.slice(-4) + ")";
+        routeEl.textContent = "경로 예시: " + chainLabel(fromAsset.chainId) + " USDC → " + chainLabel(toChain) + " 토큰 (" + toAddr.slice(0, 6) + "…" + toAddr.slice(-4) + ")";
         routeEl.hidden = false;
       } else {
         routeEl.hidden = true;
@@ -815,7 +755,7 @@
   }
 
   function nativeLinks(u) {
-    var ref = encodeURIComponent((window.location && window.location.origin) || "https://squidkorea.netlify.app");
+    var ref = encodeURIComponent(canonicalBaseOrigin());
     return {
       metamask: "metamask://dapp/" + pathOnly(u),
       trust: "trust://open_url?coin_id=60&url=" + encodeURIComponent(u),
@@ -828,7 +768,7 @@
   }
 
   function httpsLinks(u) {
-    var ref = encodeURIComponent((window.location && window.location.origin) || "https://squidkorea.netlify.app");
+    var ref = encodeURIComponent(canonicalBaseOrigin());
     return {
       metamask: "https://metamask.app.link/dapp/" + pathOnly(u),
       trust: "https://link.trustwallet.com/open_url?coin_id=60&url=" + encodeURIComponent(u),
@@ -1162,23 +1102,25 @@
     applyWalletLayout();
   };
 
-  var originalOpen = window.open;
-  window.open = function (url, target, features) {
-    if (!inTelegram() || url == null || url === "") {
+  if (inTelegram()) {
+    var originalOpen = window.open;
+    window.open = function (url, target, features) {
+      if (!inTelegram() || url == null || url === "") {
+        return originalOpen ? originalOpen.call(window, url, target, features) : null;
+      }
+      var href = String(url);
+      var wcUri = extractWcUri(href);
+      if (wcUri) {
+        showWcPanel(wcUri, true);
+        return null;
+      }
+      if (/^https?:\/\//i.test(href)) {
+        openHttps(href);
+        return null;
+      }
       return originalOpen ? originalOpen.call(window, url, target, features) : null;
-    }
-    var href = String(url);
-    var wcUri = extractWcUri(href);
-    if (wcUri) {
-      showWcPanel(wcUri, true);
-      return null;
-    }
-    if (/^https?:\/\//i.test(href)) {
-      openHttps(href);
-      return null;
-    }
-    return originalOpen ? originalOpen.call(window, url, target, features) : null;
-  };
+    };
+  }
 
   var B64URL_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
   var EVM_TX_RE = /^0x[0-9a-fA-F]{64}$/;
@@ -1316,8 +1258,8 @@
     } catch (e) {}
   }
 
+  var seenDomTxHashes = {};
   function harvestSwapTxFromDom() {
-    if (detectedSwapTx) return;
     var root = document.getElementById("squid-root");
     if (!root || typeof root.querySelectorAll !== "function") return;
     var anchors = [];
@@ -1325,111 +1267,28 @@
     for (var i = 0; i < anchors.length; i++) {
       var href = anchors[i].href || (anchors[i].getAttribute && anchors[i].getAttribute("href")) || "";
       var m = String(href).match(/\/(?:tx|gmp)\/(0x[0-9a-fA-F]{64}|[1-9A-HJ-NP-Za-km-z]{64,96})(?:[/?#]|$)/);
-      if (m && m[1]) {
-        onDetectedSwapTx(m[1], false);
+      if (m && m[1] && !seenDomTxHashes[m[1]]) {
+        seenDomTxHashes[m[1]] = true;
+        onDetectedSwapTx(m[1], true);
         return;
       }
     }
   }
 
-  function wrapFetchFn(fn) {
-    if (typeof fn !== "function" || fn.__coineasyWrapped) return fn;
-    var wrapped = function (input) {
-      try {
-        var reqUrl = typeof input === "string" ? input : (input && input.url ? String(input.url) : "");
-        inspectNetworkUrlForSwapTx(reqUrl);
-      } catch (e) {}
-      return fn.apply(this, arguments);
-    };
-    wrapped.__coineasyWrapped = true;
-    return wrapped;
-  }
-
-  try {
-    var _rawFetch = typeof window.fetch === "function" ? wrapFetchFn(window.fetch) : window.fetch;
-    Object.defineProperty(window, "fetch", {
-      configurable: true,
-      enumerable: true,
-      get: function () { return _rawFetch; },
-      set: function (next) { _rawFetch = wrapFetchFn(next); }
-    });
-  } catch (eFetch) {
-    if (typeof window.fetch === "function") {
-      window.fetch = wrapFetchFn(window.fetch);
-    }
-  }
-
-  if (window.XMLHttpRequest && window.XMLHttpRequest.prototype && typeof window.XMLHttpRequest.prototype.open === "function") {
-    var origXhrOpen = window.XMLHttpRequest.prototype.open;
-    if (!origXhrOpen.__coineasyWrapped) {
-      var wrappedXhrOpen = function (method, url) {
-        try { inspectNetworkUrlForSwapTx(url); } catch (eXhr) {}
-        return origXhrOpen.apply(this, arguments);
-      };
-      wrappedXhrOpen.__coineasyWrapped = true;
-      window.XMLHttpRequest.prototype.open = wrappedXhrOpen;
-    }
-  }
-
-  // ERC-20 approve(address,uint256) = 0x095ea7b3, increaseAllowance(address,uint256) = 0x39509351.
-  // First-time token swaps fire an approval tx right before the actual swap tx; ignoring approval
-  // selectors prevents #post-swap-modal from popping prematurely or locking onto the approve hash.
-  function isErc20ApprovalCalldata(txParam) {
-    if (!txParam || typeof txParam !== "object") return false;
-    var raw = String(txParam.data || txParam.input || "").trim();
-    return /^0x(?:095ea7b3|39509351)(?:[0-9a-fA-F]{8,})?$/i.test(raw);
-  }
-
-  function wrapProviderTxCapture(provider) {
-    if (!provider || typeof provider.request !== "function" || provider.__coineasyTxWrapped) return;
-    var origReq = provider.request;
-    provider.request = function (args) {
-      var method = args && typeof args === "object" ? String(args.method || "") : "";
-      var txParam = args && Array.isArray(args.params) ? args.params[0] : null;
-      var skipApprove = method === "eth_sendTransaction" && isErc20ApprovalCalldata(txParam);
-      var res = origReq.apply(this, arguments);
-      if (method === "eth_sendTransaction" && !skipApprove && res && typeof res.then === "function") {
-        res.then(function (txHash) {
-          if (typeof txHash === "string" && EVM_TX_RE.test(txHash.trim())) {
-            onDetectedSwapTx(txHash.trim(), true);
-          }
-        }).catch(function () {});
-      }
-      return res;
-    };
-    provider.__coineasyTxWrapped = true;
-  }
-
-  function wrapSolanaProviderTxCapture(solProvider) {
-    if (!solProvider || typeof solProvider.signAndSendTransaction !== "function" || solProvider.__coineasySolTxWrapped) return;
-    var origSend = solProvider.signAndSendTransaction;
-    solProvider.signAndSendTransaction = function () {
-      var res = origSend.apply(this, arguments);
-      if (res && typeof res.then === "function") {
-        res.then(function (out) {
-          var sig = typeof out === "string" ? out : (out && out.signature ? String(out.signature) : "");
-          if (sig && SOL_SIG_RE.test(sig.trim())) {
-            onDetectedSwapTx(sig.trim(), true);
-          }
-        }).catch(function () {});
-      }
-      return res;
-    };
-    solProvider.__coineasySolTxWrapped = true;
-  }
-
-  function installWalletTxCaptures() {
+  // Passive read-only W3C PerformanceObserver for Squid /v2/status URLs:
+  // leaves window.ethereum, window.solana, window.fetch, and XMLHttpRequest 100% native and untampered.
+  if (typeof window.PerformanceObserver === "function") {
     try {
-      if (window.ethereum) wrapProviderTxCapture(window.ethereum);
-      if (window.okxwallet) wrapProviderTxCapture(window.okxwallet);
-      if (window.phantom && window.phantom.ethereum) wrapProviderTxCapture(window.phantom.ethereum);
-      if (window.solana) wrapSolanaProviderTxCapture(window.solana);
-      if (window.phantom && window.phantom.solana) wrapSolanaProviderTxCapture(window.phantom.solana);
-      if (window.solflare) wrapSolanaProviderTxCapture(window.solflare);
-    } catch (eProv) {}
+      new window.PerformanceObserver(function (list) {
+        var entries = list && typeof list.getEntries === "function" ? list.getEntries() : [];
+        for (var i = 0; i < entries.length; i++) {
+          if (entries[i] && entries[i].name) {
+            inspectNetworkUrlForSwapTx(entries[i].name);
+          }
+        }
+      }).observe({ type: "resource", buffered: true });
+    } catch (ePerf) {}
   }
-
-  installWalletTxCaptures();
 
   window.__coineasyEncodeEvmTxStart = encodeEvmTxStartParam;
   window.__coineasyOnSwapTx = onDetectedSwapTx;
@@ -1620,7 +1479,7 @@
     }
   }
 
-  if (window.Element && window.Element.prototype && typeof window.Element.prototype.attachShadow === "function") {
+  if (inTelegram() && window.Element && window.Element.prototype && typeof window.Element.prototype.attachShadow === "function") {
     var origAttachShadow = window.Element.prototype.attachShadow;
     window.Element.prototype.attachShadow = function (init) {
       var sr = origAttachShadow.call(this, init);
@@ -1643,7 +1502,7 @@
     });
   } catch (e) {}
 
-  if (navigator.clipboard && navigator.clipboard.writeText) {
+  if (inTelegram() && navigator.clipboard && navigator.clipboard.writeText) {
     var originalWrite = navigator.clipboard.writeText.bind(navigator.clipboard);
     navigator.clipboard.writeText = function (text) {
       if (inTelegram() && extractWcUri(text)) showWcPanel(text);
@@ -1759,7 +1618,6 @@
   harvestWcUri(document, 0);
 
   function syncBootUi() {
-    installWalletTxCaptures();
     applyWalletLayout();
     syncAssetPresets();
     syncAmountPresets();

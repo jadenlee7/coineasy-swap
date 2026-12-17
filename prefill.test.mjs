@@ -320,7 +320,7 @@ test("page config reads a compact telegram start_param", () => {
 test("a short custody and fee notice sits directly above the widget", () => {
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   const css = readFileSync(new URL("./page.css", import.meta.url), "utf8");
-  const notice = "CoinEasy는 자금을 보관하지 않아요. 견적에는 CoinEasy 연동 수수료 0.25%가 포함돼요.";
+  const notice = "본 화면은 Squid 프로토콜 비수탁 위젯 인터페이스이며, CoinEasy는 자금을 보관하거나 매매를 중개·권유하지 않아요. (위젯 라우팅 수수료 0.25% 포함)";
   const marker = `<p class="notice">${notice}</p>`;
   const noticeAt = html.indexOf(marker);
   assert.equal((html.match(/class="notice"/g) || []).length, 1);
@@ -395,11 +395,18 @@ function loadPage(options = {}) {
   const primary = { hidden: true };
   const secondary = { hidden: true };
   const hidden = { value: options.hidden ?? false };
+  const replaced = [];
+  const perfCallbacks = [];
+  const initOrigin = options.origin || "https://squid.coineasy.xyz";
+  const initHost = new URL(initOrigin).hostname;
   const location = {
-    origin: "https://squidkorea.netlify.app",
+    origin: initOrigin,
+    hostname: initHost,
     pathname: "/",
     search: "?fromChain=8453&amount=100",
+    hash: "",
     assign(url) { assigned.push(url); },
+    replace(url) { replaced.push(url); },
   };
   Object.defineProperty(location, "href", {
     get() { return location.origin + location.pathname + location.search; },
@@ -408,6 +415,9 @@ function loadPage(options = {}) {
   const platform = options.platform === undefined ? "ios" : options.platform;
   const window = {
     location,
+    PerformanceObserver: function (cb) {
+      this.observe = () => { perfCallbacks.push(cb); };
+    },
     Telegram: platform == null ? undefined : { WebApp: {
       platform,
       openLink: (url, opts) => opened.push({ url, opts }),
@@ -532,8 +542,11 @@ function loadPage(options = {}) {
       }),
     },
   });
-  const full = "https://squidkorea.netlify.app/?fromChain=8453&amount=100";
-  return { opened, assigned, timers, listeners, help, primary, secondary, hidden, walletRows, walletList, clickKind, clickPrimary, full, window, document, runTimers() { timers.splice(0).forEach((t) => t.fn()); } };
+  const full = "https://squid.coineasy.xyz/?fromChain=8453&amount=100";
+  function emitResourceUrl(name) {
+    perfCallbacks.forEach((cb) => cb({ getEntries: () => [{ name }] }));
+  }
+  return { opened, assigned, replaced, emitResourceUrl, timers, listeners, help, primary, secondary, hidden, walletRows, walletList, clickKind, clickPrimary, full, window, document, runTimers() { timers.splice(0).forEach((t) => t.fn()); } };
 }
 
 test("inside Telegram, wallet buttons try the native app scheme first", () => {
@@ -543,7 +556,7 @@ test("inside Telegram, wallet buttons try the native app scheme first", () => {
   clickKind("okx");
   clickKind("browser");
   assert.deepEqual(assigned, [
-    "metamask://dapp/squidkorea.netlify.app/?fromChain=8453&amount=100",
+    "metamask://dapp/squid.coineasy.xyz/?fromChain=8453&amount=100",
     "trust://open_url?coin_id=60&url=" + encodeURIComponent(full),
     "okx://wallet/dapp/url?dappUrl=" + encodeURIComponent(full),
   ]);
@@ -560,7 +573,7 @@ test("if the native app does not open, Telegram falls back to the https universa
   const full = env.full;
   assert.deepEqual(env.opened, [
     { url: "https://web3.okx.com/download?deeplink=" + encodeURIComponent("okx://wallet/dapp/url?dappUrl=" + encodeURIComponent(full)), opts: { try_instant_view: false } },
-    { url: "https://metamask.app.link/dapp/squidkorea.netlify.app/?fromChain=8453&amount=100", opts: { try_instant_view: false } },
+    { url: "https://metamask.app.link/dapp/squid.coineasy.xyz/?fromChain=8453&amount=100", opts: { try_instant_view: false } },
     { url: "https://link.trustwallet.com/open_url?coin_id=60&url=" + encodeURIComponent(full), opts: { try_instant_view: false } },
   ]);
   env.timers.forEach((t) => assert.equal(t.ms, 1500));
@@ -582,7 +595,7 @@ test("outside Telegram, wallet buttons use the https universal link", () => {
   env.clickKind("browser");
   assert.deepEqual(env.assigned, []);
   assert.deepEqual(env.opened.map((x) => x.url), [
-    "https://metamask.app.link/dapp/squidkorea.netlify.app/?fromChain=8453&amount=100",
+    "https://metamask.app.link/dapp/squid.coineasy.xyz/?fromChain=8453&amount=100",
     "https://link.trustwallet.com/open_url?coin_id=60&url=" + encodeURIComponent(env.full),
     "https://web3.okx.com/download?deeplink=" + encodeURIComponent("okx://wallet/dapp/url?dappUrl=" + encodeURIComponent(env.full)),
     env.full,
@@ -621,7 +634,7 @@ test("inside Telegram, real wallet rows stay visible and open official https lin
   assert.equal(ev.stopped, true);
   assert.deepEqual(env.assigned, []);
   assert.deepEqual(env.opened, [
-    { url: "https://metamask.app.link/dapp/squidkorea.netlify.app/?fromChain=8453&amount=100", opts: { try_instant_view: false } },
+    { url: "https://metamask.app.link/dapp/squid.coineasy.xyz/?fromChain=8453&amount=100", opts: { try_instant_view: false } },
   ]);
 });
 
@@ -857,7 +870,7 @@ test("primary wallet buttons open official https links through openLink in Teleg
   assert.deepEqual(env.assigned, []);
   assert.deepEqual(env.opened, [
     { url: "https://web3.okx.com/download?deeplink=" + encodeURIComponent("okx://wallet/dapp/url?dappUrl=" + encodeURIComponent(env.full)), opts: { try_instant_view: false } },
-    { url: "https://metamask.app.link/dapp/squidkorea.netlify.app/?fromChain=8453&amount=100", opts: { try_instant_view: false } },
+    { url: "https://metamask.app.link/dapp/squid.coineasy.xyz/?fromChain=8453&amount=100", opts: { try_instant_view: false } },
     { url: "https://link.trustwallet.com/open_url?coin_id=60&url=" + encodeURIComponent(env.full), opts: { try_instant_view: false } },
   ]);
 });
@@ -870,7 +883,7 @@ test("primary wallet buttons use location outside Telegram instead of a new tab"
   assert.deepEqual(env.opened, []);
   assert.deepEqual(env.assigned, [
     "https://web3.okx.com/download?deeplink=" + encodeURIComponent("okx://wallet/dapp/url?dappUrl=" + encodeURIComponent(env.full)),
-    "https://metamask.app.link/dapp/squidkorea.netlify.app/?fromChain=8453&amount=100",
+    "https://metamask.app.link/dapp/squid.coineasy.xyz/?fromChain=8453&amount=100",
     "https://link.trustwallet.com/open_url?coin_id=60&url=" + encodeURIComponent(env.full),
   ]);
 });
@@ -916,7 +929,7 @@ test("amount preset chips update live widget amount and carry into mobile wallet
 
   env.clickPrimary("metamask");
   assert.deepEqual(env.opened, [
-    { url: "https://metamask.app.link/dapp/squidkorea.netlify.app/?fromChain=8453&amount=20", opts: { try_instant_view: false } },
+    { url: "https://metamask.app.link/dapp/squid.coineasy.xyz/?fromChain=8453&amount=20", opts: { try_instant_view: false } },
   ]);
 
   env.window.__coineasyBoot.config.initialAssets.from = BASE_ETH;
@@ -977,7 +990,7 @@ test("Solana swaps surface Phantom as the top primary wallet button and open Pha
         "https://phantom.app/ul/browse/" +
         encodeURIComponent(env.full) +
         "?ref=" +
-        encodeURIComponent("https://squidkorea.netlify.app"),
+        encodeURIComponent("https://squid.coineasy.xyz"),
       opts: { try_instant_view: false },
     },
   ]);
@@ -1078,21 +1091,25 @@ test("Solana USDC source and compact s-source startapp round-trip Anthropic $ANT
   });
 });
 
-test("tokenized stock and hot coin quick chips highlight active asset and navigate on tap", () => {
+test("cross-chain Web3 route chips highlight active asset and navigate on tap with zero securities solicitation", () => {
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
-  assert.match(html, /data-asset-preset="ant"/);
-  assert.match(html, /data-asset-preset="nvdax"/);
-  assert.match(html, /data-asset-preset="spcxc"/);
+  assert.match(html, /data-asset-preset="base_arb"/);
+  assert.match(html, /data-asset-preset="vvv"/);
+  assert.match(html, /data-asset-preset="virtual"/);
+  assert.match(html, /id="compliance-notice"/);
+  for (const banned of ["토큰화 주식", "토큰화 증권", "추천 루트", "OpenAI", "SpaceX", "안트로픽", "엔비디아", "테슬라", "S&P500"]) {
+    assert.equal(html.includes(banned), false, `index.html must not contain ${banned}`);
+  }
 
   const env = loadPage({ platform: "ios", forbidOpen: true });
   const bar = env.document.createElement("div");
   bar.id = "asset-presets";
-  const antBtn = env.document.createElement("button");
-  antBtn.setAttribute("data-asset-preset", "ant");
-  const nvdaBtn = env.document.createElement("button");
-  nvdaBtn.setAttribute("data-asset-preset", "nvdax");
-  bar.appendChild(antBtn);
-  bar.appendChild(nvdaBtn);
+  const vvvBtn = env.document.createElement("button");
+  vvvBtn.setAttribute("data-asset-preset", "vvv");
+  const virtBtn = env.document.createElement("button");
+  virtBtn.setAttribute("data-asset-preset", "virtual");
+  bar.appendChild(vvvBtn);
+  bar.appendChild(virtBtn);
   const tipEl = env.document.createElement("p");
   tipEl.id = "asset-tip";
   const routeEl = env.document.createElement("p");
@@ -1111,32 +1128,32 @@ test("tokenized stock and hot coin quick chips highlight active asset and naviga
   env.window.__coineasyBoot = {
     config: {
       initialAssets: {
-        from: { address: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", chainId: "solana-mainnet-beta" },
-        to: { address: "ANTBTZQ1EUuTxUs3tfeampxdqTWPHmwyJmcWj4xoAyNe", chainId: "solana-mainnet-beta" },
+        from: { address: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", chainId: "8453" },
+        to: { address: "0xacfe6019ed1a7dc6f7b508c02d1b04ec88cc21bf", chainId: "8453" },
       },
     },
     amount: "5",
     startParam: "",
   };
   env.listeners.DOMContentLoaded();
-  assert.equal(antBtn.getAttribute("aria-pressed"), "true");
-  assert.equal(nvdaBtn.getAttribute("aria-pressed"), "false");
+  assert.equal(vvvBtn.getAttribute("aria-pressed"), "true");
+  assert.equal(virtBtn.getAttribute("aria-pressed"), "false");
   assert.equal(routeEl.hidden, false);
-  assert.match(routeEl.textContent, /추천 루트: Solana USDC → \$ANT/);
-  assert.match(tipEl.textContent, /Anthropic/);
+  assert.match(routeEl.textContent, /경로 예시: Base USDC → \$VVV/);
+  assert.match(tipEl.textContent, /Venice AI/);
   assert.equal(linksWrap.hidden, false);
-  assert.equal(expLink.href, "https://solscan.io/token/ANTBTZQ1EUuTxUs3tfeampxdqTWPHmwyJmcWj4xoAyNe");
-  assert.equal(chartLink.href, "https://dexscreener.com/solana/ANTBTZQ1EUuTxUs3tfeampxdqTWPHmwyJmcWj4xoAyNe");
-  assert.equal(resLink.href, "https://www.sunrise.xyz/");
+  assert.equal(expLink.href, "https://basescan.org/token/0xacfe6019ed1a7dc6f7b508c02d1b04ec88cc21bf");
+  assert.equal(chartLink.href, "https://dexscreener.com/base/0xacfe6019ed1a7dc6f7b508c02d1b04ec88cc21bf");
+  assert.equal(resLink.href, "https://www.coingecko.com/en/coins/venice-token");
 
   env.listeners.click({
     preventDefault() {},
     target: {
-      closest: (sel) => (sel === "[data-asset-preset]" ? nvdaBtn : null),
+      closest: (sel) => (sel === "[data-asset-preset]" ? virtBtn : null),
     },
   });
   assert.equal(env.assigned.length, 1);
-  assert.match(env.assigned[0], /toToken=Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh/);
+  assert.match(env.assigned[0], /toToken=0x0b3e328455c4059eeb9e3f84b5543f74e24e7e1b/);
 });
 
 test("asset spotlight renders hyperlinked latest news and opens headlines via Telegram openLink", async () => {
@@ -1162,10 +1179,10 @@ test("asset spotlight renders hyperlinked latest news and opens headlines via Te
     return {
       ok: true,
       json: async () => ({
-        moreUrl: "https://news.google.com/search?q=Anthropic&hl=ko&gl=KR&ceid=KR:ko",
+        moreUrl: "https://news.google.com/search?q=Venice+AI&hl=ko&gl=KR&ceid=KR:ko",
         items: [
           {
-            title: "Anthropic 신규 AI 모델 공개 소식",
+            title: "Venice AI 추론 네트워크 업데이트 소식",
             url: "https://news.google.com/rss/articles/CBMiTestArticle123",
             source: "연합뉴스",
             date: "11/30",
@@ -1178,8 +1195,8 @@ test("asset spotlight renders hyperlinked latest news and opens headlines via Te
   env.window.__coineasyBoot = {
     config: {
       initialAssets: {
-        from: { address: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", chainId: "solana-mainnet-beta" },
-        to: { address: "ANTBTZQ1EUuTxUs3tfeampxdqTWPHmwyJmcWj4xoAyNe", chainId: "solana-mainnet-beta" },
+        from: { address: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", chainId: "8453" },
+        to: { address: "0xacfe6019ed1a7dc6f7b508c02d1b04ec88cc21bf", chainId: "8453" },
       },
     },
     amount: "5",
@@ -1190,12 +1207,12 @@ test("asset spotlight renders hyperlinked latest news and opens headlines via Te
   await new Promise((r) => setTimeout(r, 10));
 
   assert.equal(newsBox.hidden, false);
-  assert.deepEqual(fetchedUrls, ["/api/news?asset=ant"]);
-  assert.equal(newsMore.href, "https://news.google.com/search?q=Anthropic&hl=ko&gl=KR&ceid=KR:ko");
+  assert.deepEqual(fetchedUrls, ["/api/news?asset=vvv"]);
+  assert.equal(newsMore.href, "https://news.google.com/search?q=Venice+AI&hl=ko&gl=KR&ceid=KR:ko");
   assert.equal(newsList.children.length, 1);
   const linkNode = newsList.children[0].children[0];
   assert.equal(linkNode.href, "https://news.google.com/rss/articles/CBMiTestArticle123");
-  assert.match(linkNode.textContent, /Anthropic 신규 AI 모델 공개 소식/);
+  assert.match(linkNode.textContent, /Venice AI 추론 네트워크 업데이트 소식/);
 
   env.listeners.click({
     preventDefault() {},
@@ -1461,7 +1478,7 @@ test("page.js fires deduped anonymous funnel beacons (open -> wallet_tap -> wall
     config: {
       initialAssets: {
         from: { address: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", chainId: "solana-mainnet-beta" },
-        to: { address: "ANTBTZQ1EUuTxUs3tfeampxdqTWPHmwyJmcWj4xoAyNe", chainId: "solana-mainnet-beta" },
+        to: { address: "2zMMhcVQEXDtdE6vsFS7S7D5oUodfJHE8vd1gnBouauv", chainId: "solana-mainnet-beta" },
       },
     },
     amount: "5",
@@ -1476,7 +1493,7 @@ test("page.js fires deduped anonymous funnel beacons (open -> wallet_tap -> wall
   assert.deepEqual(beacons[0].body, {
     stage: "open",
     surface: "tg_miniapp",
-    asset: "ant",
+    asset: "pengu",
     wallet: "none",
     chain: "solana",
   });
@@ -1486,7 +1503,7 @@ test("page.js fires deduped anonymous funnel beacons (open -> wallet_tap -> wall
   assert.equal(beacons.length, 2);
   assert.equal(beacons[1].body.stage, "wallet_tap");
   assert.equal(beacons[1].body.wallet, "phantom");
-  assert.equal(beacons[1].body.asset, "ant");
+  assert.equal(beacons[1].body.asset, "pengu");
 
   // Repeated WalletConnect URI hooks only emit wc_sheet once per session
   env.window.__coineasyOnWcUri("wc:test-session-1@2?relay-protocol=irn&symKey=abc");
@@ -1636,9 +1653,9 @@ test("page.js passively captures EVM and Solana swap transactionIds and upgrades
     return { ok: true, json: async () => ({}) };
   };
 
-  // 1) EVM /v2/status polling auto-upgrades #btn-bot-verify synchronously to vtxe_<43b64> (48 chars <= 64)
+  // 1) EVM /v2/status resource entry auto-upgrades #btn-bot-verify synchronously to vtxe_<43b64> (48 chars <= 64)
   const evmTx = "0x00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
-  await env.window.fetch(
+  env.emitResourceUrl(
     `https://v2.api.squidrouter.com/v2/status?transactionId=${evmTx}&fromChainId=8453&toChainId=42161`
   );
   assert.match(verifyBtn.textContent, /방금 한 스왑 감지됨/);
@@ -1649,10 +1666,10 @@ test("page.js passively captures EVM and Solana swap transactionIds and upgrades
   const decodedHex = "0x" + Buffer.from(evmParam.slice(5), "base64url").toString("hex");
   assert.equal(decodedHex, evmTx);
 
-  // 2) Subsequent Solana /v2/status polling registers 12-hex txref and sets vtxs_<12hex> (17 chars <= 64)
+  // 2) Subsequent Solana /v2/status resource entry registers 12-hex txref and sets vtxs_<12hex> (17 chars <= 64)
   const solSig =
     "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d8wN9mK3pL7vR5tY2uJ6sD1fG8hJ4kL9zX3cV5bN7mQ2w";
-  await env.window.fetch(
+  env.emitResourceUrl(
     `https://v2.api.squidrouter.com/v2/status?transactionId=${solSig}&fromChainId=solana-mainnet-beta&toChainId=8453`
   );
   await new Promise((r) => setTimeout(r, 10));
@@ -1777,49 +1794,43 @@ test("sticky top OKX and MetaMask deep links preserve startParam prefill, strip 
   assert.equal(inAppEnv.help.hidden, true);
 });
 
-test("?asset=<preset> shortcuts resolve allowlisted tokenized stocks, Base->Arb $2 mission, and Base->$ANT cross-chain routes", () => {
-  assert.deepEqual(resolve("?asset=nvdax"), {
-    from: { address: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", chainId: "solana-mainnet-beta" },
-    to: { address: "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh", chainId: "solana-mainnet-beta" },
-    amount: "5",
-  });
+test("?asset=<preset> shortcuts resolve allowlisted Web3 routes and reject non-allowlisted or equity presets", () => {
   assert.deepEqual(resolve("?asset=base_arb"), {
     from: { address: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", chainId: "8453" },
     to: { address: "0xaf88d065e77c8cc2239327c5edb3a432268e5831", chainId: "42161" },
     amount: "2",
   });
-  assert.deepEqual(resolve("?asset=base_ant&amount=10"), {
-    from: { address: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", chainId: "8453" },
-    to: { address: "ANTBTZQ1EUuTxUs3tfeampxdqTWPHmwyJmcWj4xoAyNe", chainId: "solana-mainnet-beta" },
+  assert.deepEqual(resolve("?asset=bnb_base&amount=10"), {
+    from: { address: "0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d", chainId: "56" },
+    to: { address: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", chainId: "8453" },
     amount: "10",
   });
-  assert.deepEqual(resolve("?asset=base_nvdax"), {
+  assert.deepEqual(resolve("?asset=vvv"), {
     from: { address: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", chainId: "8453" },
-    to: { address: "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh", chainId: "solana-mainnet-beta" },
+    to: { address: "0xacfe6019ed1a7dc6f7b508c02d1b04ec88cc21bf", chainId: "8453" },
     amount: "5",
   });
-  // Unknown asset or malformed partial explicit params must still return null
+  // Unknown or removed securities presets return null
   assert.equal(resolve("?asset=not_real"), null);
-  assert.equal(resolve("?fromChain=Base&asset=nvdax"), null);
+  assert.equal(resolve("?asset=nvdax"), null);
+  assert.equal(resolve("?asset=openai"), null);
+  assert.equal(resolve("?fromChain=Base&asset=vvv"), null);
 });
 
-test("wallet provider eth_sendTransaction passively captures same-chain EVM swap txHash for 1-tap bot verification", async () => {
+test("Squid transaction store callback (__coineasyOnSwapTx) passively captures same-chain EVM swap txHash without tampering window.ethereum", async () => {
   const sentTx = "0xabcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789";
-  const fakeEthereum = {
-    async request(args) {
-      if (args && args.method === "eth_sendTransaction") return sentTx;
-      return [];
-    },
-  };
+  const nativeReq = async () => [];
+  const fakeEthereum = { isMetaMask: true, request: nativeReq };
   const env = loadPage({ platform: "unknown", ethereum: fakeEthereum, forbidOpen: true });
+  assert.equal(fakeEthereum.request, nativeReq, "window.ethereum.request must never be monkey-patched");
+
   const verifyBtn = env.document.createElement("a");
   verifyBtn.id = "btn-bot-verify";
   verifyBtn.href = "https://t.me/Squid_quiz_bot?start=verify";
   verifyBtn.setAttribute("data-tg-bot", "https://t.me/Squid_quiz_bot?start=verify");
   verifyBtn.setAttribute("data-bot-action", "verify");
 
-  await env.window.ethereum.request({ method: "eth_sendTransaction", params: [{}] });
-  await new Promise((r) => setTimeout(r, 5));
+  env.window.__coineasyOnSwapTx(sentTx, true);
 
   const startParam = new URL(verifyBtn.href).searchParams.get("start");
   assert.ok(startParam && startParam.startsWith("vtxe_"));
@@ -1950,13 +1961,7 @@ test("post-swap floating modal auto-opens with pre-attached vtxe_ deep link and 
   assert.match(html, /업비트·빗썸/);
 
   const sentTx = "0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef";
-  const fakeEthereum = {
-    async request(args) {
-      if (args && args.method === "eth_sendTransaction") return sentTx;
-      return [];
-    },
-  };
-  const env = loadPage({ platform: "unknown", ethereum: fakeEthereum, forbidOpen: true });
+  const env = loadPage({ platform: "unknown", forbidOpen: true });
   const modal = env.document.createElement("div");
   modal.id = "post-swap-modal";
   modal.hidden = true;
@@ -1964,62 +1969,35 @@ test("post-swap floating modal auto-opens with pre-attached vtxe_ deep link and 
   modalVerify.id = "btn-modal-verify";
   modalVerify.href = "https://t.me/Squid_quiz_bot?start=verify";
 
-  await env.window.ethereum.request({ method: "eth_sendTransaction", params: [{}] });
-  await new Promise((r) => setTimeout(r, 5));
+  env.window.__coineasyOnSwapTx(sentTx, true);
 
   assert.equal(modal.hidden, false);
   assert.match(modalVerify.href, /^https:\/\/t\.me\/Squid_quiz_bot\?start=vtxe_/);
 });
 
-test("ERC-20 approve() tx is ignored so subsequent swap eth_sendTransaction captures the real swap hash and topbar squid.inc pill renders", async () => {
+test("Blockaid & MetaMask trust: legacy squidkorea.netlify.app redirects/upgrades to squid.coineasy.xyz, mount-entry never calls eth_requestAccounts, and topbar squid.inc pill renders", async () => {
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  const entry = readFileSync(new URL("./mount-entry.js", import.meta.url), "utf8");
+  const page = readFileSync(new URL("./page.js", import.meta.url), "utf8");
   assert.match(html, /id="btn-topbar-pioneer"/);
   assert.match(html, /data-squid-inc="topbar"/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/squid\.coineasy\.xyz\/">/);
 
-  const approveTx = "0x0b3d100100000000000000000000000000000000000000000000000000000001";
-  const swapTx = "0x100a43b000000000000000000000000000000000000000000000000000000002";
-  let nextTx = approveTx;
-  const fakeEthereum = {
-    async request(args) {
-      if (args && args.method === "eth_sendTransaction") return nextTx;
-      return [];
+  assert.equal(entry.includes("eth_requestAccounts"), false, "must never call eth_requestAccounts on boot");
+  assert.equal(page.includes("wrapProviderTxCapture"), false, "must never monkey-patch window.ethereum.request");
+  assert.equal(page.includes("XMLHttpRequest.prototype.open"), false, "must never monkey-patch XHR");
+
+  // 1) Outside Telegram on legacy squidkorea.netlify.app -> immediately redirects to squid.coineasy.xyz
+  const envWeb = loadPage({ platform: null, origin: "https://squidkorea.netlify.app" });
+  assert.deepEqual(envWeb.replaced, ["https://squid.coineasy.xyz/?fromChain=8453&amount=100"]);
+
+  // 2) Inside Telegram on legacy squidkorea.netlify.app -> wallet handoff upgrades to squid.coineasy.xyz
+  const envTg = loadPage({ platform: "ios", origin: "https://squidkorea.netlify.app", forbidOpen: true });
+  envTg.clickPrimary("metamask");
+  assert.deepEqual(envTg.opened, [
+    {
+      url: "https://metamask.app.link/dapp/squid.coineasy.xyz/?fromChain=8453&amount=100",
+      opts: { try_instant_view: false },
     },
-  };
-  const env = loadPage({ platform: "unknown", ethereum: fakeEthereum, forbidOpen: true });
-  const modal = env.document.createElement("div");
-  modal.id = "post-swap-modal";
-  modal.hidden = true;
-  const modalVerify = env.document.createElement("a");
-  modalVerify.id = "btn-modal-verify";
-  modalVerify.href = "https://t.me/Squid_quiz_bot?start=verify";
-  const botVerify = env.document.createElement("a");
-  botVerify.id = "btn-bot-verify";
-  botVerify.href = "https://t.me/Squid_quiz_bot?start=verify";
-
-  // Step 1: ERC-20 approve(spender, amount) selector 0x095ea7b3 MUST NOT trigger modal or lock hash
-  await env.window.ethereum.request({
-    method: "eth_sendTransaction",
-    params: [{
-      to: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
-      data: "0x095ea7b3000000000000000000000000ce16f69375520ab01377ce7b88f5ba8c48f8d666ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
-    }],
-  });
-  await new Promise((r) => setTimeout(r, 5));
-  assert.equal(modal.hidden, true);
-  assert.equal(modalVerify.href, "https://t.me/Squid_quiz_bot?start=verify");
-
-  // Step 2: Actual Squid router swap calldata triggers modal with swapTx's encoded vtxe_ payload
-  nextTx = swapTx;
-  await env.window.ethereum.request({
-    method: "eth_sendTransaction",
-    params: [{
-      to: "0xce16F69375520ab01377ce7B88f5BA8C48F8D666",
-      data: "0x8ef712f20000000000000000000000000000000000000000000000000000000000000020",
-    }],
-  });
-  await new Promise((r) => setTimeout(r, 5));
-  const expectedParam = env.window.__coineasyEncodeEvmTxStart(swapTx);
-  assert.equal(modal.hidden, false);
-  assert.equal(modalVerify.href, "https://t.me/Squid_quiz_bot?start=" + expectedParam);
-  assert.equal(botVerify.href, "https://t.me/Squid_quiz_bot?start=" + expectedParam);
+  ]);
 });
