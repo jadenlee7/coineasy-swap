@@ -87,7 +87,9 @@
 
   var ASSET_SHORTCUTS = {
     base_arb: { fromChain: "8453", fromToken: "usdc", toChain: "42161", toToken: "usdc", amount: "2" },
+    bnb_gas: { fromChain: "56", fromToken: "bnb", toChain: "8453", toToken: "eth", amount: "0.004" },
     bnb_base: { fromChain: "56", fromToken: "usdc", toChain: "8453", toToken: "usdc", amount: "5" },
+    arb_base: { fromChain: "42161", fromToken: "eth", toChain: "8453", toToken: "usdc", amount: "0.0008" },
     bnb_virtual: { fromChain: "56", fromToken: "usdc", toChain: "8453", toToken: "0x0b3e328455c4059eeb9e3f84b5543f74e24e7e1b", amount: "5" },
     vvv: { fromChain: "8453", fromToken: "usdc", toChain: "8453", toToken: "0xacfe6019ed1a7dc6f7b508c02d1b04ec88cc21bf", amount: "5" },
     pengu: { fromChain: "solana-mainnet-beta", fromToken: "usdc", toChain: "solana-mainnet-beta", toToken: "2zMMhcVQEXDtdE6vsFS7S7D5oUodfJHE8vd1gnBouauv", amount: "5" },

@@ -132,7 +132,11 @@
     if (hint) hint.hidden = isConnected || !inWallet;
     if (connectedBanner) {
       if (isConnected) {
-        connectedBanner.textContent = "지갑 연결 완료 (" + shortAddress(connectedInfo.address) + ") — 아래 위젯에서 Swap 버튼을 눌러 서명하세요.";
+        if (walletAdviceHtml && connectedInfo && connectedInfo.evm && String(connectedInfo.evm).toLowerCase() === lastScannedEvmAddr) {
+          connectedBanner.innerHTML = walletAdviceHtml;
+        } else {
+          connectedBanner.textContent = "지갑 연결 완료 (" + shortAddress(connectedInfo.address) + ") · 아래 위젯에서 Swap 버튼을 눌러 서명하세요.";
+        }
         connectedBanner.hidden = false;
       } else {
         connectedBanner.hidden = true;
@@ -159,6 +163,8 @@
     "0x7ceb23fd6bc0add59e62ac25578270cff1b9f619": true
   };
   var amountOverride = "";
+  var walletAdviceHtml = "";
+  var lastScannedEvmAddr = "";
 
   var TG_CHROME_PARAMS = [
     "tgWebAppData",
@@ -266,9 +272,12 @@
     if (sampleBar) sampleBar.hidden = true;
     if (!bar) return;
     var isEth = !!(fromAsset.address && ETH_ADDRESSES[String(fromAsset.address).toLowerCase()]);
-    var specs = isEth
-      ? [["0.01", "0.01 ETH"], ["0.05", "0.05 ETH"], ["0.1", "0.1 ETH"], ["0.005", "0.005 ETH"]]
-      : [["5", "$5"], ["20", "$20"], ["100", "$100"], ["2", "$2 첫스왑"]];
+    var isBnbNative = isEth && String(fromAsset.chainId) === "56";
+    var specs = isBnbNative
+      ? [["0.004", "0.004 BNB (~$2.6)"], ["0.01", "0.01 BNB"], ["0.03", "0.03 BNB"], ["0.008", "0.008 BNB"]]
+      : (isEth
+        ? [["0.01", "0.01 ETH"], ["0.05", "0.05 ETH"], ["0.1", "0.1 ETH"], ["0.005", "0.005 ETH"]]
+        : [["5", "$5"], ["20", "$20"], ["100", "$100"], ["2", "$2 첫스왑"]]);
     var current = String(amountOverride || (boot && boot.amount) || "");
     var buttons = bar.children || [];
     for (var i = 0; i < buttons.length && i < specs.length; i++) {
@@ -304,6 +313,28 @@
   }
 
   var ASSET_PRESETS = {
+    bnb_gas: {
+      fromChain: "56",
+      fromToken: "BNB",
+      toChain: "8453",
+      toToken: "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      defaultAmount: "0.004",
+      route: "경로 예시: BNB Chain BNB (0.004 BNB ≈ $2.6) → Base ETH · Base 가스비 충전 + 첫스왑 한방 완료",
+      tip: "인사이트: 토큰 승인(approve) 없이 BNB 서명 1번으로 Base 네트워크 가스비(ETH)를 채우면서 동시에 첫 스왑 미션(+150 XP & 리워드 출금 해금)까지 한 번에 끝내는 경로 예시예요.",
+      researchUrl: "https://scan.squidrouter.com/",
+      researchLabel: "Squid 스캔"
+    },
+    arb_base: {
+      fromChain: "42161",
+      fromToken: "ETH",
+      toChain: "8453",
+      toToken: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      defaultAmount: "0.0008",
+      route: "경로 예시: Arbitrum ETH (0.0008 ETH ≈ $2.6) → Base USDC · 서명 1번 경량 경로",
+      tip: "인사이트: Arbitrum 보유 ETH로 별도 승인 절차 없이 서명 1번 만에 첫 스왑 미션(+150 XP & 출금 해금)을 완료하는 경로 예시예요.",
+      researchUrl: "https://scan.squidrouter.com/",
+      researchLabel: "Squid 스캔"
+    },
     bnb_base: {
       fromChain: "56",
       toChain: "8453",
@@ -653,11 +684,12 @@
     for (var k in ASSET_PRESETS) {
       if (Object.prototype.hasOwnProperty.call(ASSET_PRESETS, k)) {
         if (ASSET_PRESETS[k].toToken.toLowerCase() === toAddr.toLowerCase()) {
-          if (fromChain && String(ASSET_PRESETS[k].fromChain) === fromChain) {
+          var presetToChain = String(ASSET_PRESETS[k].toChain || "");
+          if (fromChain && String(ASSET_PRESETS[k].fromChain) === fromChain && (!toChain || presetToChain === toChain)) {
             activeKey = k;
             break;
           }
-          if (!fallbackKey) fallbackKey = k;
+          if (!fallbackKey && (!toChain || presetToChain === toChain)) fallbackKey = k;
         }
       }
     }
@@ -732,14 +764,20 @@
     var cleanKey = String(key || "").trim().toLowerCase();
     if (!Object.prototype.hasOwnProperty.call(ASSET_PRESETS, cleanKey)) return;
     var spec = ASSET_PRESETS[cleanKey];
+    var fromTok = spec.fromToken || "USDC";
+    var isNativePreset = String(fromTok).toUpperCase() !== "USDC";
     var fallbackAmt = spec.defaultAmount || "5";
     var amt = String(amountOverride || fallbackAmt);
-    if (!/^(?:0|[1-9]\d{0,8})(?:\.\d{1,18})?$/.test(amt) || amt === "0.01" || amt === "0.05" || amt === "0.1" || amt === "0.005") {
+    if (
+      !/^(?:0|[1-9]\d{0,8})(?:\.\d{1,18})?$/.test(amt) ||
+      (!isNativePreset && /^0\./.test(amt)) ||
+      (isNativePreset && Number(amt) >= 1)
+    ) {
       amt = fallbackAmt;
     }
     var params = new URLSearchParams();
     params.set("fromChain", spec.fromChain);
-    params.set("fromToken", "USDC");
+    params.set("fromToken", fromTok);
     params.set("toChain", spec.toChain);
     params.set("toToken", spec.toToken);
     params.set("amount", amt);
@@ -1093,6 +1131,86 @@
     }
   };
 
+  function rpcHexCall(rpcUrl, method, params) {
+    if (typeof window.fetch !== "function") return Promise.resolve(null);
+    try {
+      return window.fetch(rpcUrl, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: method, params: params })
+      }).then(function (r) {
+        if (!r || !r.ok || typeof r.json !== "function") return null;
+        return r.json();
+      }).then(function (body) {
+        var res = body && typeof body.result === "string" ? body.result : "";
+        if (!/^0x[0-9a-fA-F]*$/.test(res)) return null;
+        return res.length > 2 ? parseInt(res, 16) : 0;
+      }).catch(function () { return null; });
+    } catch (e) {
+      return Promise.resolve(null);
+    }
+  }
+
+  function scanConnectedEvmWallet(evmAddr) {
+    var clean = String(evmAddr || "").trim();
+    if (!/^0x[0-9a-fA-F]{40}$/.test(clean) || window.__coineasyEnableWalletRpcScan === false) return;
+    var lower = clean.toLowerCase();
+    if (lower === lastScannedEvmAddr && walletAdviceHtml) return;
+    var padded = lower.slice(2);
+    while (padded.length < 64) padded = "0" + padded;
+    var balCall = "0x70a08231" + padded;
+    Promise.all([
+      rpcHexCall("https://base-rpc.publicnode.com", "eth_getBalance", [clean, "latest"]),
+      rpcHexCall("https://base-rpc.publicnode.com", "eth_call", [{ to: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", data: balCall }, "latest"]),
+      rpcHexCall("https://bsc-rpc.publicnode.com", "eth_getBalance", [clean, "latest"]),
+      rpcHexCall("https://arb1.arbitrum.io/rpc", "eth_getBalance", [clean, "latest"])
+    ]).then(function (vals) {
+      if (vals[0] === null && vals[1] === null && vals[2] === null && vals[3] === null) return;
+      if (!connectedInfo || !connectedInfo.evm || String(connectedInfo.evm).toLowerCase() !== lower) return;
+      var baseEthUsd = ((vals[0] || 0) / 1e18) * 3200;
+      var baseUsdc = (vals[1] || 0) / 1e6;
+      var bnbUsd = ((vals[2] || 0) / 1e18) * 650;
+      var arbEthUsd = ((vals[3] || 0) / 1e18) * 3200;
+      var boot = window.__coineasyBoot;
+      var curFromChain = boot && boot.config && boot.config.initialAssets && boot.config.initialAssets.from
+        ? String(boot.config.initialAssets.from.chainId || "")
+        : "";
+      var shortAddr = shortAddress(clean);
+      var html = "";
+      if (baseUsdc >= 2.0 && baseEthUsd < 0.12 && bnbUsd >= 2.4) {
+        if (curFromChain !== "56") {
+          html = "💡 지갑 연결 완료 (" + shortAddr + ") · <b>Base 가스비(ETH)가 0원이고 BNB가 감지됐어요!</b>"
+            + '<button type="button" class="pill pill-primary pill-wallet-match" data-asset-preset="bnb_gas">🟡 내 BNB($2.5)로 Base 가스비+첫스왑 한방 채우기</button>';
+        } else {
+          html = "✅ 지갑 연결 완료 (" + shortAddr + ") · <b>보유 BNB → Base ETH 가스비 충전+첫스왑 샘플이 맞춰졌어요!</b> 바로 서명하세요.";
+        }
+      } else if (bnbUsd >= 2.5 && baseEthUsd < 0.12) {
+        if (curFromChain !== "56") {
+          html = "💡 지갑 연결 완료 (" + shortAddr + ") · <b>보유 BNB가 감지됐어요!</b> 승인 없이 서명 1번이면 끝나요."
+            + '<button type="button" class="pill pill-primary pill-wallet-match" data-asset-preset="bnb_gas">🟡 내 BNB($2.5)→Base ETH 첫스왑 채우기</button>';
+        }
+      } else if (arbEthUsd >= 2.5 && (baseUsdc < 2.2 || baseEthUsd < 0.12)) {
+        if (curFromChain !== "42161") {
+          html = "💡 지갑 연결 완료 (" + shortAddr + ") · <b>보유 Arbitrum ETH가 감지됐어요!</b>"
+            + '<button type="button" class="pill pill-primary pill-wallet-match" data-asset-preset="arb_base">🔵 내 Arbitrum ETH($2.5) 첫스왑 채우기</button>';
+        }
+      } else if (baseEthUsd >= 0.12 && baseUsdc >= 2.2) {
+        if (!curFromChain || (curFromChain !== "8453" && bnbUsd < 2.4 && arbEthUsd < 2.4)) {
+          html = "💡 지갑 연결 완료 (" + shortAddr + ") · <b>Base USDC + 가스비 준비 완료!</b>"
+            + '<button type="button" class="pill pill-primary pill-wallet-match" data-asset-preset="base_arb">⚡ 내 Base USDC로 $2 첫스왑 채우기</button>';
+        }
+      } else if (baseEthUsd < 2.2 && baseUsdc < 2.2 && bnbUsd < 2.4 && arbEthUsd < 2.4) {
+        html = "💡 지갑 연결 완료 (" + shortAddr + ") · <b>현재 스왑 가능 잔고($2.5+)가 부족해요</b>"
+          + '<a class="pill pill-primary pill-wallet-match" href="https://learn.coineasy.xyz/squid/early-access.html?src=wallet_zero" target="_blank" rel="noopener noreferrer" data-squid-inc="wallet_zero">🌐 먼저 코인 $0 무료 웨이트리스트 (+50 XP) 받기</a>';
+      }
+      if (html) {
+        lastScannedEvmAddr = lower;
+        walletAdviceHtml = html;
+        applyWalletLayout();
+      }
+    });
+  }
+
   window.__coineasyOnWalletConnected = function (info) {
     connectedInfo = info || null;
     if (connectedInfo && connectedInfo.address) {
@@ -1101,6 +1219,9 @@
         wallet: detectedWalletKind(),
         chain: connectedInfo.solana ? "solana" : "evm"
       }, true);
+      if (connectedInfo.evm) {
+        scanConnectedEvmWallet(connectedInfo.evm);
+      }
     }
     applyWalletLayout();
   };
@@ -1363,7 +1484,11 @@
     }
     var assetBar = document.getElementById("asset-presets");
     var sampleBar = document.getElementById("sample-presets");
-    var canPickAsset = (!assetBar && !sampleBar) || (assetBar && !assetBar.hidden) || (sampleBar && !sampleBar.hidden);
+    var connectedBannerEl = document.getElementById("wallet-connected-banner");
+    var canPickAsset = (!assetBar && !sampleBar && !connectedBannerEl)
+      || (assetBar && !assetBar.hidden)
+      || (sampleBar && !sampleBar.hidden)
+      || (connectedBannerEl && !connectedBannerEl.hidden);
     var assetBtn = canPickAsset && event.target && event.target.closest
       ? event.target.closest("[data-asset-preset]")
       : null;

@@ -2045,3 +2045,61 @@ test("blank-open swap page spoon-feeds 1-tap sample starter bar above widget and
   assert.equal(sampleBar.hidden, true);
   assert.equal(amountBar.hidden, false);
 });
+
+test("bnb_gas ($2.5 BNB -> Base ETH) sample shortcut resolves cleanly and live connected-wallet matcher recommends BNB gas rescue when Base ETH is 0", async () => {
+  const bnbGas = resolve("?asset=bnb_gas");
+  assert.deepEqual(bnbGas, {
+    from: { address: "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", chainId: "56" },
+    to: { address: "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", chainId: "8453" },
+    amount: "0.004",
+  });
+
+  const env = loadPage({ platform: "ios", forbidOpen: true });
+  const connectedBanner = env.document.createElement("p");
+  connectedBanner.id = "wallet-connected-banner";
+  connectedBanner.hidden = true;
+  const amountBar = env.document.createElement("div");
+  amountBar.id = "amount-presets";
+  const c1 = env.document.createElement("button");
+  amountBar.appendChild(c1);
+
+  // Native BNB amount chip renders BNB units instead of ETH
+  env.window.__coineasyBoot = {
+    config: { initialAssets: { from: bnbGas.from, to: bnbGas.to } },
+    amount: "0.004",
+    startParam: "",
+  };
+  env.listeners.DOMContentLoaded();
+  assert.equal(c1.textContent, "0.004 BNB (~$2.6)");
+
+  // Switch boot to Base -> Arb ($2 USDC) where user actually has 0 Base ETH + $32 Base USDC + 0.05 BNB ($32.5)
+  env.window.__coineasyBoot = {
+    config: { initialAssets: { from: BASE_USDC, to: ARB_USDC } },
+    amount: "2",
+    startParam: "",
+  };
+  env.window.fetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    if (String(url).includes("base-rpc") && body.method === "eth_getBalance") {
+      return { ok: true, json: async () => ({ result: "0x0" }) }; // 0 Base ETH!
+    }
+    if (String(url).includes("base-rpc") && body.method === "eth_call") {
+      return { ok: true, json: async () => ({ result: "0x" + (32_000_000).toString(16) }) }; // $32 Base USDC
+    }
+    if (String(url).includes("bsc-rpc") && body.method === "eth_getBalance") {
+      return { ok: true, json: async () => ({ result: "0x" + BigInt("50000000000000000").toString(16) }) }; // 0.05 BNB (~$32.5)
+    }
+    return { ok: true, json: async () => ({ result: "0x0" }) };
+  };
+
+  env.window.__coineasyOnWalletConnected({
+    evm: "0xc9df1a13000000000000000000000000000052ed",
+    solana: "",
+    address: "0xc9df1a13000000000000000000000000000052ed",
+  });
+  await new Promise((r) => setTimeout(r, 15));
+
+  assert.equal(connectedBanner.hidden, false);
+  assert.match(connectedBanner.innerHTML, /Base 가스비\(ETH\)가 0원이고 BNB가 감지됐어요/);
+  assert.match(connectedBanner.innerHTML, /data-asset-preset="bnb_gas"/);
+});
