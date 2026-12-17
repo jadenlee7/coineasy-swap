@@ -108,37 +108,25 @@ async function prepareWalletBrowserAutoConnect(config) {
   var needsSolana = fromChain === "solana-mainnet-beta" || toChain === "solana-mainnet-beta";
   var needsEvm = (fromChain && fromChain !== "solana-mainnet-beta") || (toChain && toChain !== "solana-mainnet-beta") || (!fromChain && !toChain);
 
-  // Only auto-prompt inside mobile / wallet in-app browsers so desktop Chrome doesn't pop unprompted modals unless ?autoconnect=1
-  var isMobileViewport = false;
-  try {
-    isMobileViewport = !!(window.matchMedia && window.matchMedia("(max-width: 768px)").matches);
-  } catch (e) {}
-  var wantsAuto = isMobileViewport || /[?&]autoconnect=1\b/.test(window.location.search || "");
-  if (!wantsAuto) return;
-
+  // Passive read-only session check only: never fire unprompted account-request popups or solProvider.connect()
+  // on initial page load without a user click, which triggers MetaMask Blockaid drainer heuristics.
   if (needsSolana && ids.solana) {
     var solProvider = (window.okxwallet && window.okxwallet.solana) || (window.phantom && window.phantom.solana) || window.solana;
-    if (solProvider && typeof solProvider.connect === "function" && !solProvider.isConnected) {
-      try {
-        await Promise.race([
-          solProvider.connect(),
-          new Promise(function (resolve) { setTimeout(resolve, 6000); })
-        ]);
-      } catch (e) {}
+    if (solProvider && solProvider.isConnected) {
+      seedRecentWalletStore({ evm: "", solana: ids.solana });
     }
   }
   if (needsEvm && ids.evm && window.ethereum && typeof window.ethereum.request === "function") {
     try {
-      var accts = await window.ethereum.request({ method: "eth_accounts" });
-      if (!Array.isArray(accts) || accts.length === 0) {
-        await Promise.race([
-          window.ethereum.request({ method: "eth_requestAccounts" }),
-          new Promise(function (resolve) { setTimeout(resolve, 6000); })
-        ]);
+      var accts = await Promise.race([
+        window.ethereum.request({ method: "eth_accounts" }),
+        new Promise(function (resolve) { setTimeout(function () { resolve([]); }, 1200); })
+      ]);
+      if (Array.isArray(accts) && accts.length > 0) {
+        seedRecentWalletStore({ evm: ids.evm, solana: "" });
       }
     } catch (e2) {}
   }
-  seedRecentWalletStore(ids);
 }
 
 // Bridge WalletConnect URI immediately (even on mobile before QR tab is clicked)
@@ -197,7 +185,7 @@ try {
         var cand = typeof candidates[i] === "string" ? candidates[i].trim() : "";
         if (cand && cand !== lastStoreTx && (/^0x[0-9a-fA-F]{64}$/.test(cand) || /^[1-9A-HJ-NP-Za-km-z]{64,96}$/.test(cand))) {
           lastStoreTx = cand;
-          try { window.__coineasyOnSwapTx(cand, false); } catch (e3) {}
+          try { window.__coineasyOnSwapTx(cand, true); } catch (e3) {}
           break;
         }
       }
@@ -209,9 +197,6 @@ async function bootWidget() {
   var boot = readBoot();
   var root = document.getElementById("squid-root");
   if (root && boot) {
-    if (!inTelegramWebApp() && (window.ethereum || window.solana || (window.phantom && window.phantom.solana) || window.okxwallet)) {
-      root.textContent = "지갑 자동 연결을 확인하고 있어요…";
-    }
     await prepareWalletBrowserAutoConnect(boot.config);
     root.textContent = "";
     if (boot.amount) {

@@ -2023,3 +2023,31 @@ test("ERC-20 approve() tx is ignored so subsequent swap eth_sendTransaction capt
   assert.equal(modalVerify.href, "https://t.me/Squid_quiz_bot?start=" + expectedParam);
   assert.equal(botVerify.href, "https://t.me/Squid_quiz_bot?start=" + expectedParam);
 });
+
+test("MetaMask Blockaid trust: mount-entry never fires unprompted eth_requestAccounts, MetaMask provider.request stays untampered, and coineasy-wallet-base upgrades handoff URLs", async () => {
+  const entry = readFileSync(new URL("./mount-entry.js", import.meta.url), "utf8");
+  assert.equal(entry.includes("eth_requestAccounts"), false, "must never call eth_requestAccounts on initial load");
+  assert.match(entry, /eth_accounts/);
+
+  const origReq = async () => [];
+  const mmProvider = { isMetaMask: true, request: origReq };
+  const env = loadPage({ platform: null, ethereum: mmProvider });
+  assert.equal(mmProvider.request, origReq, "pure MetaMask provider.request must remain 100% native");
+
+  // When coineasy-wallet-base meta tag is present, wallet handoff upgrades squidkorea.netlify.app to 1st-party learn.coineasy.xyz/squid/swap/
+  const envTg = loadPage({ platform: "ios", forbidOpen: true });
+  const origQs = envTg.document.querySelector;
+  envTg.document.querySelector = (sel) => {
+    if (sel === 'meta[name="coineasy-wallet-base"]') {
+      return { getAttribute: (k) => (k === "content" ? "https://learn.coineasy.xyz/squid/swap/" : "") };
+    }
+    return origQs ? origQs(sel) : null;
+  };
+  envTg.clickPrimary("metamask");
+  assert.deepEqual(envTg.opened, [
+    {
+      url: "https://metamask.app.link/dapp/learn.coineasy.xyz/squid/swap/?fromChain=8453&amount=100",
+      opts: { try_instant_view: false },
+    },
+  ]);
+});

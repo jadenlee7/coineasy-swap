@@ -219,6 +219,15 @@
     return "?" + params.toString();
   }
 
+  function walletBaseUrl() {
+    try {
+      var meta = document.querySelector ? document.querySelector('meta[name="coineasy-wallet-base"]') : null;
+      var val = meta && meta.getAttribute ? String(meta.getAttribute("content") || "").trim() : "";
+      if (/^https:\/\/[a-z0-9.-]+\//i.test(val)) return val;
+    } catch (e) {}
+    return "";
+  }
+
   function swapUrl() {
     var loc = window.location;
     var boot = window.__coineasyBoot;
@@ -226,8 +235,26 @@
     if (amountOverride) {
       search = withAmountInSearch(search, amountOverride);
     }
+    var customBase = walletBaseUrl();
+    if (customBase && String(loc.origin || "").toLowerCase().indexOf("squidkorea.netlify.app") !== -1) {
+      return customBase.replace(/\?.*$/, "") + search;
+    }
     return loc.origin + loc.pathname + search;
   }
+
+  (function redirectNetlifyWalletBrowserToFirstParty() {
+    try {
+      var customBase = walletBaseUrl();
+      if (!customBase || inTelegram()) return;
+      var loc = window.location;
+      if (!loc || String(loc.hostname || "").toLowerCase() !== "squidkorea.netlify.app") return;
+      if (!hasInjectedWallet()) return;
+      var target = customBase.replace(/\?.*$/, "") + (loc.search || "") + (loc.hash || "");
+      if (typeof loc.replace === "function") {
+        loc.replace(target);
+      }
+    } catch (eRedir) {}
+  })();
 
   function syncAmountPresets() {
     var bar = document.getElementById("amount-presets");
@@ -1162,23 +1189,25 @@
     applyWalletLayout();
   };
 
-  var originalOpen = window.open;
-  window.open = function (url, target, features) {
-    if (!inTelegram() || url == null || url === "") {
+  if (inTelegram()) {
+    var originalOpen = window.open;
+    window.open = function (url, target, features) {
+      if (!inTelegram() || url == null || url === "") {
+        return originalOpen ? originalOpen.call(window, url, target, features) : null;
+      }
+      var href = String(url);
+      var wcUri = extractWcUri(href);
+      if (wcUri) {
+        showWcPanel(wcUri, true);
+        return null;
+      }
+      if (/^https?:\/\//i.test(href)) {
+        openHttps(href);
+        return null;
+      }
       return originalOpen ? originalOpen.call(window, url, target, features) : null;
-    }
-    var href = String(url);
-    var wcUri = extractWcUri(href);
-    if (wcUri) {
-      showWcPanel(wcUri, true);
-      return null;
-    }
-    if (/^https?:\/\//i.test(href)) {
-      openHttps(href);
-      return null;
-    }
-    return originalOpen ? originalOpen.call(window, url, target, features) : null;
-  };
+    };
+  }
 
   var B64URL_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
   var EVM_TX_RE = /^0x[0-9a-fA-F]{64}$/;
@@ -1316,8 +1345,8 @@
     } catch (e) {}
   }
 
+  var seenDomTxHashes = {};
   function harvestSwapTxFromDom() {
-    if (detectedSwapTx) return;
     var root = document.getElementById("squid-root");
     if (!root || typeof root.querySelectorAll !== "function") return;
     var anchors = [];
@@ -1325,8 +1354,9 @@
     for (var i = 0; i < anchors.length; i++) {
       var href = anchors[i].href || (anchors[i].getAttribute && anchors[i].getAttribute("href")) || "";
       var m = String(href).match(/\/(?:tx|gmp)\/(0x[0-9a-fA-F]{64}|[1-9A-HJ-NP-Za-km-z]{64,96})(?:[/?#]|$)/);
-      if (m && m[1]) {
-        onDetectedSwapTx(m[1], false);
+      if (m && m[1] && !seenDomTxHashes[m[1]]) {
+        seenDomTxHashes[m[1]] = true;
+        onDetectedSwapTx(m[1], true);
         return;
       }
     }
@@ -1382,6 +1412,9 @@
 
   function wrapProviderTxCapture(provider) {
     if (!provider || typeof provider.request !== "function" || provider.__coineasyTxWrapped) return;
+    // Leave pure MetaMask EIP-1193 provider.request 100% untampered so LavaMoat/Blockaid sees native MetaMask;
+    // MetaMask swap tx hashes are still captured via useTransactionStore, /v2/status, and explorer DOM links.
+    if (provider.isMetaMask && !provider.isOkxWallet && !provider.isOKExWallet && !provider.isPhantom) return;
     var origReq = provider.request;
     provider.request = function (args) {
       var method = args && typeof args === "object" ? String(args.method || "") : "";
@@ -1620,7 +1653,7 @@
     }
   }
 
-  if (window.Element && window.Element.prototype && typeof window.Element.prototype.attachShadow === "function") {
+  if (inTelegram() && window.Element && window.Element.prototype && typeof window.Element.prototype.attachShadow === "function") {
     var origAttachShadow = window.Element.prototype.attachShadow;
     window.Element.prototype.attachShadow = function (init) {
       var sr = origAttachShadow.call(this, init);
@@ -1643,7 +1676,7 @@
     });
   } catch (e) {}
 
-  if (navigator.clipboard && navigator.clipboard.writeText) {
+  if (inTelegram() && navigator.clipboard && navigator.clipboard.writeText) {
     var originalWrite = navigator.clipboard.writeText.bind(navigator.clipboard);
     navigator.clipboard.writeText = function (text) {
       if (inTelegram() && extractWcUri(text)) showWcPanel(text);
