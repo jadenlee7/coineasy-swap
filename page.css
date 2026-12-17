@@ -99,6 +99,10 @@ a { color: inherit; }
 
 .amount-presets { display: flex; align-items: center; justify-content: center; gap: 8px; max-width: 480px; margin: 10px auto; }
 .amount-presets[hidden] { display: none !important; }
+#sample-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; padding: 11px 12px; border-radius: 18px; background: rgba(20, 20, 20, 0.96); box-shadow: inset 0 0 0 1px rgba(230, 250, 54, 0.34); }
+.sample-presets-label { grid-column: 1 / -1; font-size: 11.5px; font-weight: 700; color: var(--squid-neon); text-align: center; line-height: 1.3; }
+.pill-sample-main { grid-column: 1 / -1; font-size: 13.5px; font-weight: 700; padding: 12px 14px; }
+.pill-sample-sub { font-size: 12px; padding: 10px 8px; text-align: center; white-space: normal; line-height: 1.25; }
 .pill-chip { flex: 1; background: var(--squid-card); color: var(--squid-white); font-size: 14px; padding: 10px 14px; box-shadow: inset 0 0 0 1px #3C3C3C; }
 .pill-chip[aria-pressed="true"] { background: var(--squid-neon); color: var(--squid-black); box-shadow: none; }
 .pill[hidden], .wallet-browser-hint[hidden] { display: none !important; }

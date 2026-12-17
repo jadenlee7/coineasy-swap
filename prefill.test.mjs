@@ -2001,3 +2001,47 @@ test("Blockaid & MetaMask trust: legacy squidkorea.netlify.app redirects/upgrade
     },
   ]);
 });
+
+test("blank-open swap page spoon-feeds 1-tap sample starter bar above widget and hides it once prefilled", () => {
+  const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+  assert.match(html, /id="sample-presets"/);
+  assert.match(html, /data-asset-preset="base_arb"[^>]*>⚡ 1\. \$2 첫스왑 샘플 자동 채우기/);
+  assert.match(html, /<details class="card-acc" open>/);
+
+  const env = loadPage({ platform: "ios", forbidOpen: true });
+  const sampleBar = env.document.createElement("div");
+  sampleBar.id = "sample-presets";
+  sampleBar.hidden = true;
+  const amountBar = env.document.createElement("div");
+  amountBar.id = "amount-presets";
+  amountBar.hidden = false;
+  const sampleBtn = env.document.createElement("button");
+  sampleBtn.setAttribute("data-asset-preset", "base_arb");
+  sampleBar.appendChild(sampleBtn);
+
+  // 1) Direct root open with no prefill -> sample starter bar is visible, amount bar is hidden
+  env.window.__coineasyBoot = { config: {}, amount: "", startParam: "" };
+  env.listeners.DOMContentLoaded();
+  assert.equal(sampleBar.hidden, false);
+  assert.equal(amountBar.hidden, true);
+
+  // 2) Tapping the $2 first-swap sample button immediately navigates to the prefilled $2 Base -> Arb route
+  env.listeners.click({
+    preventDefault() {},
+    target: {
+      closest: (sel) => (sel === "[data-asset-preset]" ? sampleBtn : null),
+    },
+  });
+  assert.equal(env.assigned.length, 1);
+  assert.match(env.assigned[0], /fromChain=8453.*fromToken=USDC.*toChain=42161.*amount=2/);
+
+  // 3) Once prefilled, sample starter bar hides and amount bar appears
+  env.window.__coineasyBoot = {
+    config: { initialAssets: { from: BASE_USDC, to: ARB_USDC } },
+    amount: "2",
+    startParam: "",
+  };
+  env.listeners.DOMContentLoaded();
+  assert.equal(sampleBar.hidden, true);
+  assert.equal(amountBar.hidden, false);
+});

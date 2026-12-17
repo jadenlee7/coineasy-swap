@@ -253,15 +253,18 @@
 
   function syncAmountPresets() {
     var bar = document.getElementById("amount-presets");
-    if (!bar) return;
+    var sampleBar = document.getElementById("sample-presets");
     var boot = window.__coineasyBoot;
     var fromAsset = boot && boot.config && boot.config.initialAssets && boot.config.initialAssets.from
       ? boot.config.initialAssets.from
       : null;
     if (!fromAsset) {
-      bar.hidden = true;
+      if (bar) bar.hidden = true;
+      if (sampleBar) sampleBar.hidden = false;
       return;
     }
+    if (sampleBar) sampleBar.hidden = true;
+    if (!bar) return;
     var isEth = !!(fromAsset.address && ETH_ADDRESSES[String(fromAsset.address).toLowerCase()]);
     var specs = isEth
       ? [["0.01", "0.01 ETH"], ["0.05", "0.05 ETH"], ["0.1", "0.1 ETH"], ["0.005", "0.005 ETH"]]
@@ -1359,7 +1362,9 @@
       }
     }
     var assetBar = document.getElementById("asset-presets");
-    var assetBtn = assetBar && !assetBar.hidden && event.target && event.target.closest
+    var sampleBar = document.getElementById("sample-presets");
+    var canPickAsset = (!assetBar && !sampleBar) || (assetBar && !assetBar.hidden) || (sampleBar && !sampleBar.hidden);
+    var assetBtn = canPickAsset && event.target && event.target.closest
       ? event.target.closest("[data-asset-preset]")
       : null;
     if (assetBtn && assetBtn.hasAttribute && assetBtn.hasAttribute("data-asset-preset")) {

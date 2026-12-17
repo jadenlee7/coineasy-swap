@@ -29,7 +29,7 @@
       <p class="lead">지갑 앱 안에서 열면 연결과 서명이 지갑에서 바로 진행됩니다.</p>
       <span class="wallet-rate-badge">연결률 47.4% · 권장</span>
     </div>
-    <p class="wallet-step-note" id="wallet-step-note">쓰는 지갑 버튼 한 번이면 종목·수량 그대로 지갑에서 열려요.</p>
+    <p class="wallet-step-note" id="wallet-step-note">1번만 탭하면 샘플 종목·수량 그대로 지갑에서 열려요.</p>
     <div class="wallet-links wallet-links-primary">
       <button type="button" class="pill pill-primary" id="wallet-primary-phantom" data-open="phantom" data-wallet-browser="1" hidden>Phantom 앱에서 열기</button>
       <button type="button" class="pill pill-primary" id="wallet-primary-okx" data-open="okx" data-wallet-browser="1">OKX 앱에서 열기</button>
@@ -47,8 +47,14 @@
   </section>
 
   <p class="wallet-browser-hint" id="wallet-connected-banner" hidden></p>
-  <p class="wallet-browser-hint" id="wallet-browser-hint" hidden>지갑 브라우저 안입니다 — 위젯에서 지갑 연결을 눌러 바로 서명하세요.</p>
+  <p class="wallet-browser-hint" id="wallet-browser-hint" hidden>위젯 노란 버튼으로 지갑 연결 후 서명만 누르면 끝나요! (완료 시 +150 XP 인증창 자동 팝업)</p>
 
+  <div class="amount-presets" id="sample-presets" role="group" aria-label="원탭 샘플 바로 시작">
+    <span class="sample-presets-label">👆 처음이면 샘플 1개만 누르세요 (종목·수량 자동 입력)</span>
+    <button type="button" class="pill pill-primary pill-sample-main" data-asset-preset="base_arb">⚡ 1. $2 첫스왑 샘플 자동 채우기 (Base→Arb)</button>
+    <button type="button" class="pill pill-chip pill-sample-sub" data-asset-preset="bnb_base">🟡 $5 BNB→Base 샘플</button>
+    <a class="pill pill-chip pill-sample-sub" href="https://learn.coineasy.xyz/squid/early-access.html?src=sample_bar" target="_blank" rel="noopener noreferrer" data-squid-inc="sample_bar">🌐 코인 $0 무료 (+50 XP)</a>
+  </div>
 
   <div class="amount-presets" id="amount-presets" role="group" aria-label="스왑 수량 빠른 선택" hidden>
     <button type="button" class="pill pill-chip" data-amount-preset="5">$5</button>
@@ -60,27 +66,24 @@
   <main id="squid-root" class="widget"></main>
 
   <section class="swap-quest-tip" id="swap-quest-tip" aria-label="스왑 완료 원탭 인증">
-    <p class="swap-quest-copy">첫 스왑 <b>+50 XP 보너스 + 카드팩 +100 XP(총 +150 XP) + 프리즘 티켓</b> &amp; 리워드 출금 해금 · 이후 스왑도 <b>회당 +25 XP(주 3회) + 2주·4주 스트릭 배지</b> · 스왑 직후 해시 복사 없이 자동 감지됩니다.</p>
+    <p class="swap-quest-copy"><b>끝! 스왑 직후 아래 버튼 1번만 누르세요</b> → 첫 스왑 <b>+50 XP 보너스 + 카드팩 +100 XP(총 +150 XP)</b> &amp; 출금 해금이 자동 반영돼요.</p>
     <div class="swap-quest-actions">
       <a class="pill pill-primary swap-quest-btn" id="btn-bot-verify" href="https://t.me/Squid_quiz_bot?start=verify" data-tg-bot="https://t.me/Squid_quiz_bot?start=verify" data-bot-action="verify">✅ 스왑 완료 · 원탭 자동 인증 (+150 XP)</a>
-      <a class="pill pill-white swap-quest-btn-sub" id="btn-bot-myroute" href="https://t.me/Squid_quiz_bot?start=myroute" data-tg-bot="https://t.me/Squid_quiz_bot?start=myroute" data-bot-action="myroute">🧭 내 지갑 맞춤 루트</a>
+      <a class="pill pill-white swap-quest-btn-sub" id="btn-bot-myroute" href="https://t.me/Squid_quiz_bot?start=myroute" data-tg-bot="https://t.me/Squid_quiz_bot?start=myroute" data-bot-action="myroute">🧭 내 잔고 맞춤 샘플</a>
       <a class="pill pill-white swap-quest-btn-sub" id="btn-bot-wallet" href="https://t.me/Squid_quiz_bot?start=wallet" data-tg-bot="https://t.me/Squid_quiz_bot?start=wallet" data-bot-action="wallet">💼 출금 지갑 등록</a>
       <a class="pill pill-white swap-quest-btn-sub" id="btn-bot-claim" href="https://t.me/Squid_quiz_bot?start=claim" data-tg-bot="https://t.me/Squid_quiz_bot?start=claim" data-bot-action="claim">💸 리워드 출금하기</a>
     </div>
   </section>
 
   <section class="card card-acc-wrap" id="cex-funding-guide">
-    <details class="card-acc">
-      <summary><h2>💡 지갑 잔고가 $0인가요? (무가스비 +50 XP &amp; 업비트·빗썸 $3 충전법)</h2></summary>
+    <details class="card-acc" open>
+      <summary><h2>💡 지갑 잔고가 $0인가요? (10초 무료 +50 XP / $3 충전법)</h2></summary>
       <div class="card-acc-body">
-        <p><b>트랙 1 · 가스비 $0 무료 (10초 완료):</b> 지갑에 코인이 없어도 먼저 아래 <b>squid.inc 웨이트리스트</b>에 등록하면 <b>+50 XP</b>와 Korea Pioneer 고유번호 패스포트가 바로 지급돼요.</p>
-        <p><b>트랙 2 · 업비트·빗썸 수수료 수백 원대 $3 첫 충전 3단계:</b><br>
-          1) 업비트·빗썸에서 소액(약 5,000원) <b>ETH</b> 또는 <b>USDC</b> 출금 선택<br>
-          2) 출금 네트워크를 이더리움 대신 <b>Base</b> 또는 <b>Arbitrum One</b>으로 선택 (수수료 수백 원대 · 1분 도착)<br>
-          3) 내 개인 지갑(0x)으로 받은 뒤 위 화면에서 <b>$2 첫 스왑</b> 실행 → <b>+150 XP · 프리즘 카드팩 · 출금 잠금 해제</b> 자동 반영!</p>
+        <p><b>1️⃣ 코인 $0 지금 바로:</b> 아래 <b>무료 squid.inc 웨이트리스트</b>만 등록해도 <b>+50 XP</b> 바로 지급!</p>
+        <p style="margin-top:6px;"><b>2️⃣ 업비트·빗썸 5,000원 충전:</b> ETH·USDC 출금 → 네트워크 <b>Base</b> 또는 <b>Arbitrum One</b> 선택 → 위 <b>$2 첫스왑 샘플</b> 탭하면 끝!</p>
         <div class="wallet-links">
-          <a class="pill pill-primary" href="https://learn.coineasy.xyz/squid/early-access.html?src=miniapp_cex_guide" target="_blank" rel="noopener noreferrer" data-squid-inc="cex_guide">🌐 1. 무료 squid.inc 웨이트리스트 (+50 XP)</a>
-          <a class="pill pill-white" href="https://t.me/Squid_quiz_bot?start=myroute" data-tg-bot="https://t.me/Squid_quiz_bot?start=myroute" data-bot-action="myroute">🧭 2. 내 보유잔고 자동 스캔</a>
+          <a class="pill pill-primary" href="https://learn.coineasy.xyz/squid/early-access.html?src=miniapp_cex_guide" target="_blank" rel="noopener noreferrer" data-squid-inc="cex_guide">🌐 1. 코인 $0 무료 웨이트리스트 (+50 XP)</a>
+          <a class="pill pill-white" href="https://t.me/Squid_quiz_bot?start=myroute" data-tg-bot="https://t.me/Squid_quiz_bot?start=myroute" data-bot-action="myroute">🧭 2. 내 보유잔고 맞춤 샘플</a>
         </div>
       </div>
     </details>
@@ -91,10 +94,10 @@
       <span class="squid-app-tag">NEW · SQUID.INC WAITLIST</span>
       <span class="squid-app-reward">+50 XP · Pioneer 배지</span>
     </div>
-    <p class="squid-app-copy">차세대 <b>Squid App (squid.inc)</b> 공식 웨이트리스트가 열렸어요. 등록 후 봇에서 원탭 인증하면 <b>+50 XP</b>와 <b>Korea Pioneer 고유번호 패스포트</b>가 적립돼요.</p>
+    <p class="squid-app-copy">코인 $0·지갑 연결 없이 <b>1번 이메일 입력 → 2번 +50 XP 받기</b>만 누르면 끝나요.</p>
     <div class="squid-app-actions">
-      <a class="pill pill-white squid-app-btn" id="btn-squid-inc" href="https://www.squid.inc/" target="_blank" rel="noopener noreferrer" data-squid-inc="miniapp">1. squid.inc 웨이트리스트 등록 ↗</a>
-      <a class="pill pill-ghost squid-app-btn" id="btn-squid-pioneer" href="https://t.me/Squid_quiz_bot?start=squid_inc_pioneer" data-tg-bot="https://t.me/Squid_quiz_bot?start=squid_inc_pioneer" data-bot-action="pioneer">2. 등록 완료 · +50 XP 받기</a>
+      <a class="pill pill-white squid-app-btn" id="btn-squid-inc" href="https://www.squid.inc/" target="_blank" rel="noopener noreferrer" data-squid-inc="miniapp">1. squid.inc 이메일 입력 ↗</a>
+      <a class="pill pill-ghost squid-app-btn" id="btn-squid-pioneer" href="https://t.me/Squid_quiz_bot?start=squid_inc_pioneer" data-tg-bot="https://t.me/Squid_quiz_bot?start=squid_inc_pioneer" data-bot-action="pioneer">2. 완료 · +50 XP 받기</a>
     </div>
   </section>
 
@@ -184,7 +187,7 @@
         <button type="button" class="post-swap-close" id="btn-post-swap-close" aria-label="닫기">✕</button>
       </div>
       <h3>🎉 스왑 제출이 감지됐어요!</h3>
-      <p>지갑 창을 닫기 전에 아래 버튼만 누르면 해시 붙여넣기 없이 <b>+150 XP · 프리즘 3D 카드팩 티켓 · 출금 잠금 해제</b>가 1초 만에 반영돼요.</p>
+      <p><b>아래 1번 버튼만 탭하세요!</b> 해시 복사 없이 <b>+150 XP · 3D 카드팩 · 출금 해금</b>이 1초 만에 반영돼요.</p>
       <div class="post-swap-actions">
         <a class="pill pill-primary" id="btn-modal-verify" href="https://t.me/Squid_quiz_bot?start=verify" data-tg-bot="https://t.me/Squid_quiz_bot?start=verify" data-bot-action="verify">✅ 1. 텔레그램에서 즉시 자동 인증 (+150 XP)</a>
         <a class="pill pill-white" id="btn-modal-pioneer" href="https://learn.coineasy.xyz/squid/early-access.html?src=post_swap_modal" target="_blank" rel="noopener noreferrer" data-squid-inc="post_swap">🌐 2. squid.inc 웨이트리스트도 받기 (+50 XP)</a>
