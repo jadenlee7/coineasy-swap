@@ -1,0 +1,12 @@
+# Legacy host -> canonical domain (server-side, works everywhere incl. Telegram WebView,
+# wallet in-app browsers and link previews, before any JS runs).
+#
+# - Only matches the bare legacy hostname. Branch/preview deploys
+#   (main--squidkorea.netlify.app, deploy-preview-N--squidkorea.netlify.app) are unaffected.
+# - Query strings (?asset=, ?fromChain=, ?tgWebAppStartParam=) are passed through by Netlify.
+#   The #hash (Telegram tgWebAppData) is kept by the client across the redirect.
+# - /api/* stays on the legacy host so any in-flight POST /api/funnel or CORS preflight
+#   is never turned into a redirect (301 would downgrade POST to GET).
+
+https://squidkorea.netlify.app/api/*  /api/:splat  200
+https://squidkorea.netlify.app/*      https://squid.coineasy.xyz/:splat  301!

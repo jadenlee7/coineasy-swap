@@ -2103,3 +2103,23 @@ test("bnb_gas ($2.5 BNB -> Base ETH) sample shortcut resolves cleanly and live c
   assert.match(connectedBanner.innerHTML, /Base 가스비\(ETH\)가 0원이고 BNB가 감지됐어요/);
   assert.match(connectedBanner.innerHTML, /data-asset-preset="bnb_gas"/);
 });
+
+test("legacy squidkorea.netlify.app host 301-redirects to canonical domain server-side, keeping /api/* on host", () => {
+  const rules = readFileSync(new URL("./_redirects", import.meta.url), "utf8")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith("#"))
+    .map((l) => l.split(/\s+/));
+  const apiIdx = rules.findIndex(([from]) => from === "https://squidkorea.netlify.app/api/*");
+  const allIdx = rules.findIndex(([from]) => from === "https://squidkorea.netlify.app/*");
+  assert.ok(apiIdx >= 0, "api pass-through rule missing");
+  assert.ok(allIdx >= 0, "legacy host 301 rule missing");
+  assert.ok(apiIdx < allIdx, "api rule must come before the catch-all (first match wins)");
+  assert.deepEqual(rules[apiIdx].slice(1), ["/api/:splat", "200"]);
+  assert.deepEqual(rules[allIdx].slice(1), ["https://squid.coineasy.xyz/:splat", "301!"]);
+  // never redirect branch/preview deploys or the canonical host itself
+  for (const [from] of rules) {
+    assert.ok(!from.includes("--squidkorea"), "preview deploys must not be redirected");
+    assert.ok(!from.includes("squid.coineasy.xyz"), "canonical host must not be a redirect source");
+  }
+});
